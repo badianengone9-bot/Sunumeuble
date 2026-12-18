@@ -1,0 +1,169 @@
+import { Link } from 'react-router-dom'
+import { formatCodeSpaced, formatFcfa } from '../data/catalog'
+import { useOrders } from '../context/OrdersContext'
+import type { OrderItem } from '../types'
+
+function getStatusPill(order: OrderItem): { label: string; className: string } {
+  switch (order.status) {
+    case 'devis-recu':
+      return {
+        label: 'Devis reçu · à accepter',
+        className: 'bg-[#F6E7D1] text-[#9E5C16]',
+      }
+    case 'devis-en-attente':
+      return {
+        label: 'Devis en attente',
+        className: 'bg-[#F3E9DC] text-[#7A6650]',
+      }
+    case 'prete-payer-reste':
+      return {
+        label: 'Prête · payer le reste',
+        className: 'bg-[#F6E7D1] text-[#9E5C16]',
+      }
+    case 'en-fabrication':
+      return {
+        label: 'En fabrication',
+        className: 'bg-[#F6E7D1] text-[#9E5C16]',
+      }
+    case 'en-livraison':
+      return {
+        label: 'En livraison',
+        className: 'bg-[#EAF3EA] text-[#3F7D43]',
+      }
+    case 'livree':
+      return {
+        label: 'Livrée',
+        className: 'bg-[#EAF3EA] text-[#3F7D43]',
+      }
+    case 'probleme-signale':
+      return {
+        label: 'Signalement en cours',
+        className: 'bg-[#FCEAEA] text-[#A22C29]',
+      }
+  }
+}
+
+function getSubtitle(order: OrderItem): string {
+  const total = order.totalPriceFcfa ?? 0
+  const remaining = Math.max(0, total - order.paidAmountFcfa)
+
+  switch (order.status) {
+    case 'devis-recu':
+      return `${order.artisanName} vous propose ${formatFcfa(total)} · ${order.leadTimeDays ?? 21} jours`
+    case 'devis-en-attente':
+      return `Envoyée à ${order.artisanName} · réponse sous 24 h`
+    case 'prete-payer-reste':
+      return `Acompte payé · reste ${formatFcfa(remaining)} à payer`
+    case 'en-fabrication':
+      return `Acompte payé (${formatFcfa(order.paidAmountFcfa)}) · prête dans ${order.leadTimeDays ?? 15} jours`
+    case 'en-livraison':
+      return `${formatFcfa(order.paidAmountFcfa)} payés · code de livraison ${formatCodeSpaced(order.deliveryCode ?? '4827')}`
+    case 'livree':
+      return `Livrée et payée · ${formatFcfa(total)}`
+    case 'probleme-signale':
+      return `Paiement bloqué · l’équipe SUNU MEUBLE vous répond sous 48 h`
+  }
+}
+
+export function OrdersPage() {
+  const { orders } = useOrders()
+
+  return (
+    <section className="mx-auto max-w-[1160px] px-5 pb-20 pt-10 sm:px-8">
+      <p className="text-[12px] font-bold uppercase tracking-[0.09em] text-[#A5601A]">
+        Mon suivi
+      </p>
+      <h1 className="mt-1.5 font-display text-[40px] font-bold leading-tight text-[#4B2F13] sm:text-[46px]">
+        Mes commandes
+      </h1>
+      <p className="mt-2 text-[15px] text-[#6B543E]">
+        Retrouvez ici vos achats, vos demandes sur mesure et les devis reçus.
+      </p>
+
+      <div className="mt-8 space-y-4">
+        {orders.map((order) => {
+          const pill = getStatusPill(order)
+          const isHighlighted =
+            order.status === 'devis-recu' || order.isNew === true
+
+          let actionTo = `/mes-commandes/${order.id}`
+          let actionLabel = 'Suivre'
+          let actionPrimary = false
+
+          if (order.status === 'devis-recu') {
+            actionTo = `/mes-commandes/${order.id}/devis`
+            actionLabel = 'Voir le devis'
+            actionPrimary = true
+          } else if (order.status === 'prete-payer-reste') {
+            actionTo = `/commande/${order.id}/payer-reste`
+            actionLabel = 'Payer le reste'
+            actionPrimary = true
+          }
+
+          return (
+            <article
+              key={order.id}
+              className={`flex flex-col gap-5 rounded-[18px] border bg-white p-5 sm:flex-row sm:items-center sm:justify-between ${
+                isHighlighted
+                  ? 'border-[#C9822A] ring-1 ring-[#C9822A]/25'
+                  : 'border-[#E6DCCB]'
+              }`}
+            >
+              <div className="flex items-center gap-4">
+                {order.image ? (
+                  <img
+                    src={order.image}
+                    alt={order.title}
+                    className="h-20 w-24 shrink-0 rounded-[12px] object-cover"
+                  />
+                ) : (
+                  <div className="flex h-20 w-24 shrink-0 items-center justify-center rounded-[12px] bg-[#F3E9DC] px-2 text-center text-[12px] font-semibold text-[#A5601A]">
+                    Sur mesure
+                  </div>
+                )}
+
+                <div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span
+                      className={`inline-flex items-center rounded-full px-3 py-0.5 text-[12px] font-semibold ${pill.className}`}
+                    >
+                      {pill.label}
+                    </span>
+                    {order.isNew && (
+                      <span className="inline-flex items-center rounded-full bg-[#9B2C24] px-2.5 py-0.5 text-[11px] font-bold text-white">
+                        Nouveau
+                      </span>
+                    )}
+                  </div>
+
+                  <h2 className="mt-1.5 font-sans text-[18px] font-bold text-[#4B2F13]">
+                    {order.title}
+                  </h2>
+                  <p className="mt-0.5 text-[13.5px] text-[#7A6650]">
+                    {getSubtitle(order)}
+                  </p>
+                </div>
+              </div>
+
+              <Link
+                to={actionTo}
+                className={`inline-flex h-11 min-w-[162px] shrink-0 items-center justify-center rounded-[10px] px-6 text-[14px] font-semibold transition-colors ${
+                  actionPrimary
+                    ? 'bg-[#A5601A] text-white hover:bg-[#8E5013]'
+                    : 'border border-[#4B2F13] bg-white text-[#4B2F13] hover:bg-[#F3E9DC]'
+                }`}
+              >
+                {actionLabel}
+              </Link>
+            </article>
+          )
+        })}
+      </div>
+
+      <div className="mt-6 rounded-[12px] bg-[#F3E9DC] px-5 py-3.5 text-[13.5px] text-[#5B452F]">
+        Vous recevez aussi un SMS à chaque étape : devis reçu, meuble prêt,
+        livraison.
+      </div>
+    </section>
+  )
+}

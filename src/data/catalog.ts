@@ -1,0 +1,405 @@
+import heroBed from '../assets/images/hero-bed.png'
+import carpenterHero from '../assets/images/carpenter-hero.png'
+import salonSurMesure from '../assets/images/salon-sur-mesure.png'
+import avatarCheikh from '../assets/images/avatar-cheikh.png'
+import avatarMoussa from '../assets/images/avatar-moussa.png'
+import avatarIbrahima from '../assets/images/avatar-ibrahima.png'
+import prod01 from '../assets/images/prod-01-lit-gris.png'
+import prod02 from '../assets/images/prod-02-armoire-blanche.png'
+import prod03 from '../assets/images/prod-03-table-verre.png'
+import prod04 from '../assets/images/prod-04-salon-bois.png'
+import prod05 from '../assets/images/prod-05-cuisine-moderne.png'
+import prod06 from '../assets/images/prod-06-porte-sculptee.png'
+import prod07 from '../assets/images/prod-07-lit-moderne.png'
+import prod08 from '../assets/images/prod-08-table-ronde.png'
+import prod09 from '../assets/images/prod-09-lit-blanc.png'
+import prod10 from '../assets/images/prod-10-table-salle-manger.png'
+import prod11 from '../assets/images/prod-11-lit-bois.png'
+import prod12 from '../assets/images/prod-12-armoire-bois.png'
+
+import type { Artisan, CategoryId, OrderItem, Product } from '../types'
+
+export const HERO_IMAGE = heroBed
+export const CARPENTER_HERO_IMAGE = carpenterHero
+export const SALON_SUR_MESURE_IMAGE = salonSurMesure
+
+export const CATEGORIES: CategoryId[] = [
+  'Tout',
+  'Lits',
+  'Armoires',
+  'Tables',
+  'Salons',
+  'Cuisines',
+  'Portes',
+]
+
+export const DAKAR_NEIGHBORHOODS = [
+  'Mermoz, Dakar',
+  'Parc des HLM, Dakar',
+  'Sacré-Cœur, Dakar',
+  'Almadies, Dakar',
+  'Liberté 6, Dakar',
+  'Plateau, Dakar',
+  'Yoff, Dakar',
+  'Pikine, Dakar',
+  'Rufisque, Dakar',
+  'Guédiawaye, Dakar',
+]
+
+export const ARTISANS: Artisan[] = [
+  {
+    id: 'cheikh-ibra-seye',
+    name: 'Cheikh Ibra Seye',
+    city: 'Dakar',
+    workshop: 'Atelier · Parc de Lambaye, Dakar',
+    shortLocation: 'Parc de Lambaye',
+    specialty: 'Lits capitonnés, armoires & portes massives',
+    experienceYears: 12,
+    rating: 4.8,
+    reviewCount: 12,
+    verified: true,
+    bio: 'Spécialisé dans la chambre à coucher moderne et la menuiserie architecturale en bois massif traité, avec finitions soignées et garantie atelier.',
+    phone: '+221 77 412 38 90',
+    avatar: avatarCheikh,
+  },
+  {
+    id: 'moussa-fall',
+    name: 'Moussa Fall',
+    city: 'Pikine',
+    workshop: 'Atelier · Pikine, Dakar',
+    shortLocation: 'Pikine, Dakar',
+    specialty: 'Tables contemporaines, lits design & rangements',
+    experienceYears: 9,
+    rating: 4.8,
+    reviewCount: 19,
+    verified: true,
+    bio: 'Alliance du savoir-faire sénégalais traditionnel et des lignes épurées en verre trempé, mélaminé haut de gamme et bois teinté.',
+    phone: '+221 78 524 19 40',
+    avatar: avatarMoussa,
+  },
+  {
+    id: 'ibrahima-sarr',
+    name: 'Ibrahima Sarr',
+    city: 'Rufisque',
+    workshop: 'Atelier · Rufisque, Dakar',
+    shortLocation: 'Rufisque, Dakar',
+    specialty: 'Salons complets, cuisines équipées & salles à manger',
+    experienceYears: 15,
+    rating: 4.9,
+    reviewCount: 24,
+    verified: true,
+    bio: 'Maître artisan dédié aux grands ensembles familiaux et cuisines sur mesure, avec prise de cotes à domicile sur tout Dakar.',
+    phone: '+221 77 690 54 12',
+    avatar: avatarIbrahima,
+  },
+]
+
+export const PRODUCTS: Product[] = [
+  {
+    id: 'lit-capitonne-gris',
+    title: 'Lit',
+    category: 'Lits',
+    availability: 'disponible',
+    priceFcfa: 185000,
+    artisanId: 'cheikh-ibra-seye',
+    artisanName: 'Cheikh Ibra Seye',
+    city: 'Dakar',
+    image: prod01,
+    material: 'Bois rouge traité & velours gris capitonné',
+    dimensions: '160 × 200 cm',
+    description:
+      'Lit deux places élégant à tête capitonnée et boutons décoratifs. Structure robuste livrée et montée à Dakar sous 48 h.',
+  },
+  {
+    id: 'armoire-blanche-miroir',
+    title: 'Armoire',
+    category: 'Armoires',
+    availability: 'sur-commande',
+    leadTimeDays: 15,
+    priceFcfa: 240000,
+    artisanId: 'cheikh-ibra-seye',
+    artisanName: 'Cheikh Ibra Seye',
+    city: 'Dakar',
+    image: prod02,
+    material: 'MDF laqué blanc mat & miroir central',
+    dimensions: '200 × 210 × 60 cm',
+    description:
+      'Grande armoire à 4 portes rainurées avec miroir central et aménagement intérieur modulable (penderie, étagères et tiroirs).',
+  },
+  {
+    id: 'table-basse-verre',
+    title: 'Table',
+    category: 'Tables',
+    availability: 'disponible',
+    priceFcfa: 145000,
+    artisanId: 'moussa-fall',
+    artisanName: 'Moussa Fall',
+    city: 'Pikine',
+    image: prod03,
+    material: 'Bois massif courbé & verre trempé fumé',
+    dimensions: '120 × 65 × 45 cm',
+    description:
+      'Table basse sculpturale associant des pieds courbés finition noyer foncé et un double plateau en verre trempé.',
+  },
+  {
+    id: 'salon-bois-beige',
+    title: 'Salon',
+    category: 'Salons',
+    availability: 'sur-commande',
+    leadTimeDays: 15,
+    priceFcfa: 350000,
+    artisanId: 'ibrahima-sarr',
+    artisanName: 'Ibrahima Sarr',
+    city: 'Rufisque',
+    image: prod04,
+    material: 'Bois d’acajou verni & tissu beige déhoussable',
+    dimensions: 'Ensemble 3 + 2 + 1 + table basse',
+    description:
+      'Salon complet chaleureux en bois massif avec coussins haute densité. Couleur de tissu personnalisable à la commande.',
+  },
+  {
+    id: 'cuisine-moderne',
+    title: 'Cuisine',
+    category: 'Cuisines',
+    availability: 'sur-commande',
+    leadTimeDays: 15,
+    priceFcfa: 450000,
+    artisanId: 'ibrahima-sarr',
+    artisanName: 'Ibrahima Sarr',
+    city: 'Rufisque',
+    image: prod05,
+    material: 'Mélaminé hydrofuge gris sauge & placage bois',
+    dimensions: 'Linéaire 3,2 m (ajustable)',
+    description:
+      'Cuisine moderne aux lignes sobres avec niche lumineuse en bois, plan de travail résistant à la chaleur et quincaillerie douce.',
+  },
+  {
+    id: 'porte-bois-sculptee',
+    title: 'Porte',
+    category: 'Portes',
+    availability: 'sur-commande',
+    leadTimeDays: 15,
+    priceFcfa: 120000,
+    artisanId: 'cheikh-ibra-seye',
+    artisanName: 'Cheikh Ibra Seye',
+    city: 'Dakar',
+    image: prod06,
+    material: 'Bois massif iroko verni satiné',
+    dimensions: '90 × 215 cm',
+    description:
+      'Porte d’entrée sculptée à motifs géométriques en relief, conçue pour résister à l’humidité côtière. Serrure sécurité incluse.',
+  },
+  {
+    id: 'lit-moderne-noir',
+    title: 'Lit moderne',
+    category: 'Lits',
+    availability: 'disponible',
+    priceFcfa: 210000,
+    artisanId: 'ibrahima-sarr',
+    artisanName: 'Ibrahima Sarr',
+    city: 'Rufisque',
+    image: prod07,
+    material: 'Similicuir noir & inserts laiton brossé',
+    dimensions: '180 × 200 cm',
+    description:
+      'Lit contemporain king size à tête structurée avec finitions dorées discrètes. Grand confort et look hôtelier immédiat.',
+  },
+  {
+    id: 'table-basse-ronde',
+    title: 'Table basse',
+    category: 'Tables',
+    availability: 'disponible',
+    priceFcfa: 85000,
+    artisanId: 'moussa-fall',
+    artisanName: 'Moussa Fall',
+    city: 'Pikine',
+    image: prod08,
+    material: 'Bois teinté wengé & plateau verre clair',
+    dimensions: 'Ø 90 × 46 cm',
+    description:
+      'Table basse ronde compacte et lumineuse, idéale pour les petits salons, dotée d’une étagère inférieure pratique.',
+  },
+  {
+    id: 'lit-blanc-design',
+    title: 'Lit',
+    category: 'Lits',
+    availability: 'disponible',
+    priceFcfa: 200000,
+    artisanId: 'moussa-fall',
+    artisanName: 'Moussa Fall',
+    city: 'Pikine',
+    image: prod09,
+    material: 'Revêtement crème lavable & inserts miroir',
+    dimensions: '160 × 200 cm',
+    description:
+      'Lit au design géométrique lumineux avec miroirs hexagonaux intégrés et sommier lattes en bois massif renforcé.',
+  },
+  {
+    id: 'table-salle-manger',
+    title: 'Table',
+    category: 'Tables',
+    availability: 'disponible',
+    priceFcfa: 150000,
+    artisanId: 'ibrahima-sarr',
+    artisanName: 'Ibrahima Sarr',
+    city: 'Rufisque',
+    image: prod10,
+    material: 'Bois clair finition naturelle',
+    dimensions: '180 × 95 × 76 cm (6 personnes)',
+    description:
+      'Table de salle à manger ovale aux angles adoucis et pieds fuselés, parfaite pour accueillir famille et invités.',
+  },
+  {
+    id: 'lit-bois-chevet',
+    title: 'Lit',
+    category: 'Lits',
+    availability: 'sur-commande',
+    leadTimeDays: 15,
+    priceFcfa: 240000,
+    artisanId: 'cheikh-ibra-seye',
+    artisanName: 'Cheikh Ibra Seye',
+    city: 'Dakar',
+    image: prod11,
+    material: 'Bois naturel noyer miel & éclairage LED',
+    dimensions: '180 × 200 cm (chevets intégrés)',
+    description:
+      'Ensemble lit en bois chaleureux avec bandeau lumineux indirect intégré à la tête de lit et deux tables de chevet assorties.',
+  },
+  {
+    id: 'armoire-bois-moderne',
+    title: 'Armoire',
+    category: 'Armoires',
+    availability: 'sur-commande',
+    leadTimeDays: 15,
+    priceFcfa: 240000,
+    artisanId: 'moussa-fall',
+    artisanName: 'Moussa Fall',
+    city: 'Pikine',
+    image: prod12,
+    material: 'Placage noyer mat & poignées noires',
+    dimensions: '210 × 220 × 58 cm',
+    description:
+      'Armoire toute hauteur avec tiroirs inférieurs, colonnes fermées et niches ouvertes pour un rangement quotidien organisé.',
+  },
+]
+
+export const INITIAL_ORDERS: OrderItem[] = [
+  {
+    id: 'SM-2419',
+    date: '16 déc. 2026',
+    title: 'Salon sur mesure',
+    artisanId: 'cheikh-ibra-seye',
+    artisanName: 'Cheikh Ibra Seye',
+    artisanLocation: 'Parc de Lambaye',
+    artisanRating: 4.8,
+    artisanReviews: 12,
+    artisanAvatar: avatarCheikh,
+    city: 'Dakar',
+    totalPriceFcfa: 350000,
+    paidAmountFcfa: 0,
+    leadTimeDays: 21,
+    paymentMethod: 'Sur devis',
+    status: 'devis-recu',
+    type: 'sur-mesure',
+    image: salonSurMesure,
+    isNew: true,
+    customerMessage: 'Pouvez-vous fabriquer un salon comme celui-ci ?',
+    artisanMessage:
+      'Bonjour Dior, je peux fabriquer ce salon en bois de vène, avec un canapé 3 places, deux fauteuils et une table basse. Tissu beige au choix.',
+    deliveryAddress: {
+      fullName: 'Dior Ndiaye',
+      phone: '77 000 00 01',
+      neighborhood: 'Mermoz, Dakar',
+      landmark: 'Près de la pharmacie, 2e rue à gauche',
+    },
+  },
+  {
+    id: 'SM-2415',
+    date: 'Lundi 14 déc.',
+    title: 'Armoire · sur commande',
+    artisanId: 'cheikh-ibra-seye',
+    artisanName: 'Cheikh Ibra Seye',
+    artisanLocation: 'Parc de Lambaye',
+    artisanRating: 4.8,
+    artisanReviews: 12,
+    artisanAvatar: avatarCheikh,
+    city: 'Dakar',
+    totalPriceFcfa: 240000,
+    paidAmountFcfa: 120000,
+    leadTimeDays: 15,
+    paymentMethod: 'Wave',
+    status: 'prete-payer-reste',
+    type: 'sur-commande',
+    image: prod02,
+    deliveryCode: '4827',
+    deliveryAddress: {
+      fullName: 'Fatou Sarr',
+      phone: '77 000 00 05',
+      neighborhood: 'Parc des HLM, Dakar',
+      landmark: 'Immeuble B, 2e étage',
+    },
+  },
+  {
+    id: 'SM-2412',
+    date: '10 déc. 2026',
+    title: 'Lit',
+    artisanId: 'cheikh-ibra-seye',
+    artisanName: 'Cheikh Ibra Seye',
+    artisanLocation: 'Parc de Lambaye',
+    artisanRating: 4.8,
+    artisanReviews: 12,
+    artisanAvatar: avatarCheikh,
+    city: 'Dakar',
+    totalPriceFcfa: 185000,
+    paidAmountFcfa: 185000,
+    paymentMethod: 'Wave',
+    status: 'en-livraison',
+    type: 'disponible',
+    image: prod01,
+    deliveryCode: '4827',
+    deliveryAddress: {
+      fullName: 'Aïssatou Diallo',
+      phone: '77 000 00 02',
+      neighborhood: 'Mermoz, Dakar',
+      landmark: 'Près de la pharmacie, 2e rue à gauche',
+    },
+  },
+]
+
+export const CARPENTER_SALES = [
+  {
+    id: 'sale-1',
+    item: 'Lit',
+    client: 'Aïssatou D.',
+    priceFcfa: 185000,
+    commissionFcfa: 18500,
+    netFcfa: 166500,
+    status: 'Livré · payé' as const,
+  },
+  {
+    id: 'sale-2',
+    item: 'Table',
+    client: 'Fatou S.',
+    priceFcfa: 145000,
+    commissionFcfa: 14500,
+    netFcfa: 130500,
+    status: 'Livré · payé' as const,
+  },
+  {
+    id: 'sale-3',
+    item: 'Armoire',
+    client: 'Moustapha N.',
+    priceFcfa: 240000,
+    commissionFcfa: 24000,
+    netFcfa: 216000,
+    status: 'En fabrication' as const,
+  },
+]
+
+export function formatFcfa(amount: number): string {
+  return `${amount.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ' ')} FCFA`
+}
+
+export function formatCodeSpaced(code: string): string {
+  return code.split('').join(' ')
+}

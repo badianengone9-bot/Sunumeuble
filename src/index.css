@@ -1,0 +1,64 @@
+@import "tailwindcss";
+
+@theme {
+  --color-cream: #FBF8F3;
+  --color-sand: #F3E9DC;
+  --color-sand-soft: #F7F1E8;
+  --color-espresso: #4B2F13;
+  --color-espresso-dark: #3B240E;
+  --color-ochre: #A5601A;
+  --color-ochre-hover: #8E5013;
+  --color-amber-brand: #C9822A;
+  --color-border-warm: #E6DCCB;
+  --color-muted: #7A6650;
+  --color-badge-bg: #F6E7D1;
+  --color-available: #3F7D43;
+  --color-available-dot: #4C8C4A;
+  --color-order-text: #9E5C16;
+
+  --font-serif: "Playfair Display", Georgia, "Times New Roman", serif;
+  --font-sans: "Inter", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    background-color: var(--color-cream);
+    color: var(--color-espresso);
+    scroll-behavior: smooth;
+  }
+
+  h1, h2, h3, .font-display {
+    font-family: var(--font-serif);
+  }
+}
+
+.font-display {
+  font-family: var(--font-serif);
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.card-discover-hover {
+  transition:
+    transform 380ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 380ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 300ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.card-discover-hover:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 14px 30px rgba(75, 47, 19, 0.1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card-discover-hover {
+    transition: none;
+  }
+
+  .card-discover-hover:hover {
+    transform: none;
+  }
+}
