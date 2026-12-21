@@ -17,7 +17,14 @@ import prod10 from '../assets/images/prod-10-table-salle-manger.png'
 import prod11 from '../assets/images/prod-11-lit-bois.png'
 import prod12 from '../assets/images/prod-12-armoire-bois.png'
 
-import type { Artisan, CategoryId, OrderItem, Product } from '../types'
+import type {
+  Artisan,
+  ArtisanReview,
+  CategoryId,
+  FurnitureCategory,
+  OrderItem,
+  Product,
+} from '../types'
 
 export const HERO_IMAGE = heroBed
 export const CARPENTER_HERO_IMAGE = carpenterHero
@@ -32,6 +39,26 @@ export const CATEGORIES: CategoryId[] = [
   'Cuisines',
   'Portes',
 ]
+
+/** Furniture categories a carpenter can publish in (the catalogue filters). */
+export const FURNITURE_CATEGORIES: FurnitureCategory[] = [
+  'Lits',
+  'Armoires',
+  'Tables',
+  'Salons',
+  'Cuisines',
+  'Portes',
+]
+
+/** Name shown on a furniture card, from its category. */
+export const CATEGORY_SINGULAR: Record<FurnitureCategory, string> = {
+  Lits: 'Lit',
+  Armoires: 'Armoire',
+  Tables: 'Table',
+  Salons: 'Salon',
+  Cuisines: 'Cuisine',
+  Portes: 'Porte',
+}
 
 export const DAKAR_NEIGHBORHOODS = [
   'Mermoz, Dakar',
@@ -283,6 +310,73 @@ export const PRODUCTS: Product[] = [
   },
 ]
 
+/** Demo reviews (verified purchases), so that profiles are not empty. */
+export const ARTISAN_REVIEWS: ArtisanReview[] = [
+  {
+    id: 'rev-sm-2408',
+    artisanId: 'cheikh-ibra-seye',
+    rating: 5,
+    comment: 'Lit livré à la date prévue, finition très propre. Cheikh a pris le temps de tout monter.',
+    clientName: 'Mamadou',
+    furniture: 'Lit',
+    date: '10 déc. 2026',
+  },
+  {
+    id: 'rev-sm-2406',
+    artisanId: 'cheikh-ibra-seye',
+    rating: 5,
+    comment: 'Table solide et bien vernie, exactement comme sur la photo.',
+    clientName: 'Ousseynou',
+    furniture: 'Table',
+    date: '07 déc. 2026',
+  },
+  {
+    id: 'rev-sm-2403',
+    artisanId: 'cheikh-ibra-seye',
+    rating: 4,
+    comment: 'Belle armoire. Livraison avec un jour de retard, mais le menuisier a prévenu.',
+    clientName: 'Bineta',
+    furniture: 'Armoire',
+    date: '04 déc. 2026',
+  },
+  {
+    id: 'rev-sm-2409',
+    artisanId: 'moussa-fall',
+    rating: 5,
+    comment: 'Très belle table basse, le bois est de qualité. Je recommande Moussa.',
+    clientName: 'Khady',
+    furniture: 'Table basse',
+    date: '12 déc. 2026',
+  },
+  {
+    id: 'rev-sm-2405',
+    artisanId: 'moussa-fall',
+    rating: 4,
+    comment: 'Lit confortable et bien fini. Un tiroir frottait un peu, réglé le jour même.',
+    clientName: 'Rokhaya',
+    furniture: 'Lit',
+    date: '05 déc. 2026',
+  },
+  {
+    id: 'rev-sm-2407',
+    artisanId: 'ibrahima-sarr',
+    rating: 5,
+    comment: 'Salon magnifique, les coussins sont de très bonne qualité.',
+    clientName: 'Astou',
+    furniture: 'Salon',
+    date: '09 déc. 2026',
+  },
+  {
+    id: 'rev-sm-2404',
+    artisanId: 'ibrahima-sarr',
+    rating: 4,
+    comment: 'Porte bien posée et solide. Un peu d’attente pour la livraison.',
+    clientName: 'Malick',
+    furniture: 'Porte',
+    date: '04 déc. 2026',
+  },
+]
+
 export const INITIAL_ORDERS: OrderItem[] = [
   {
     id: 'SM-2419',
@@ -398,6 +492,13 @@ export const CARPENTER_SALES = [
 
 export function formatFcfa(amount: number): string {
   return `${amount.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ' ')} FCFA`
+}
+
+export const PRICE_ON_QUOTE_LABEL = 'Prix sur devis'
+
+/** "185 000 FCFA", or "Prix sur devis" for furniture without a fixed price. */
+export function formatProductPrice(product: Pick<Product, 'priceFcfa' | 'priceOnQuote'>): string {
+  return product.priceOnQuote ? PRICE_ON_QUOTE_LABEL : formatFcfa(product.priceFcfa)
 }
 
 export function formatCodeSpaced(code: string): string {

@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom'
 import { formatCodeSpaced, formatFcfa } from '../data/catalog'
 import { useOrders } from '../context/OrdersContext'
 import type { OrderItem } from '../types'
+import { formatDayLong } from '../utils/dates'
 
 function getStatusPill(order: OrderItem): { label: string; className: string } {
   switch (order.status) {
@@ -40,6 +41,11 @@ function getStatusPill(order: OrderItem): { label: string; className: string } {
         label: 'Signalement en cours',
         className: 'bg-[#FCEAEA] text-[#A22C29]',
       }
+    case 'remboursee':
+      return {
+        label: 'Remboursée',
+        className: 'bg-[#EEE8E1] text-[#5C4A38]',
+      }
   }
 }
 
@@ -58,10 +64,18 @@ function getSubtitle(order: OrderItem): string {
       return `Acompte payé (${formatFcfa(order.paidAmountFcfa)}) · prête dans ${order.leadTimeDays ?? 15} jours`
     case 'en-livraison':
       return `${formatFcfa(order.paidAmountFcfa)} payés · code de livraison ${formatCodeSpaced(order.deliveryCode ?? '4827')}`
-    case 'livree':
-      return `Livrée et payée · ${formatFcfa(total)}`
+    case 'livree': {
+      const delivered = order.deliveredAt
+        ? ` · livrée le ${formatDayLong(order.deliveredAt)}`
+        : ''
+      return order.review
+        ? `${formatFcfa(total)} payés${delivered} · votre note : ${order.review.rating}/5`
+        : `${formatFcfa(total)} payés${delivered}`
+    }
     case 'probleme-signale':
       return `Paiement bloqué · l’équipe SUNU MEUBLE vous répond sous 48 h`
+    case 'remboursee':
+      return `${formatFcfa(order.paidAmountFcfa)} remboursés sur ${order.paymentMethod}`
   }
 }
 
@@ -90,15 +104,30 @@ export function OrdersPage() {
           let actionLabel = 'Suivre'
           let actionPrimary = false
 
+          // A quote request has no tracking until the quote is accepted and the deposit paid.
           if (order.status === 'devis-recu') {
             actionTo = `/mes-commandes/${order.id}/devis`
             actionLabel = 'Voir le devis'
             actionPrimary = true
+          } else if (order.status === 'devis-en-attente') {
+            actionTo = `/mes-commandes/${order.id}/devis`
+            actionLabel = 'Voir ma demande'
           } else if (order.status === 'prete-payer-reste') {
             actionTo = `/commande/${order.id}/payer-reste`
             actionLabel = 'Payer le reste'
             actionPrimary = true
           }
+          // Delivered without a review: straight to the review page.
+          if (order.status === 'livree' && !order.review) {
+            actionTo = `/mes-commandes/${order.id}/avis`
+            actionLabel = 'Laisser un avis'
+            actionPrimary = true
+          }
+          const actionClass = `inline-flex h-11 min-w-[162px] shrink-0 cursor-pointer items-center justify-center rounded-[10px] px-6 text-[14px] font-semibold transition-colors ${
+            actionPrimary
+              ? 'bg-[#A5601A] text-white hover:bg-[#8E5013]'
+              : 'border border-[#4B2F13] bg-white text-[#4B2F13] hover:bg-[#F3E9DC]'
+          }`
 
           return (
             <article
@@ -145,16 +174,16 @@ export function OrdersPage() {
                 </div>
               </div>
 
-              <Link
-                to={actionTo}
-                className={`inline-flex h-11 min-w-[162px] shrink-0 items-center justify-center rounded-[10px] px-6 text-[14px] font-semibold transition-colors ${
-                  actionPrimary
-                    ? 'bg-[#A5601A] text-white hover:bg-[#8E5013]'
-                    : 'border border-[#4B2F13] bg-white text-[#4B2F13] hover:bg-[#F3E9DC]'
-                }`}
-              >
-                {actionLabel}
-              </Link>
+              {order.status === 'livree' && order.review ? (
+                // Review already published: a label instead of a button.
+                <span className="inline-flex h-11 min-w-[162px] shrink-0 items-center justify-center rounded-[10px] bg-[#EEF4EC] px-6 text-[14px] font-semibold text-[#4F7A45]">
+                  ✓ Avis publié
+                </span>
+              ) : (
+                <Link to={actionTo} className={actionClass}>
+                  {actionLabel}
+                </Link>
+              )}
             </article>
           )
         })}

@@ -1,12 +1,14 @@
 import { useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, Navigate, useNavigate, useParams } from 'react-router-dom'
 import { ArrowLeft, Bell, Lock } from 'lucide-react'
 import { formatCodeSpaced, formatFcfa } from '../data/catalog'
 import { useOrders } from '../context/OrdersContext'
+import { DeliveredOrderView } from '../components/DeliveredOrderView'
 
 export function OrderTrackingPage() {
   const { orderId } = useParams()
   const { orders, updateOrderStatus } = useOrders()
+  const navigate = useNavigate()
   const [smsOpen, setSmsOpen] = useState(false)
 
   const order = orders.find((o) => o.id === orderId)
@@ -27,18 +29,45 @@ export function OrderTrackingPage() {
     )
   }
 
+  // Quote not accepted yet: no tracking, only the quote.
+  if (order.status === 'devis-recu' || order.status === 'devis-en-attente') {
+    return <Navigate to={`/mes-commandes/${order.id}/devis`} replace />
+  }
+
+  // C07d · Commande livrée has its own layout.
+  if (order.status === 'livree') return <DeliveredOrderView order={order} />
+
   const total = order.totalPriceFcfa ?? 0
   const remaining = Math.max(0, total - order.paidAmountFcfa)
-  const isPaidInFull = remaining === 0 || order.status === 'en-livraison' || order.status === 'livree'
+  const isPaidInFull = remaining === 0 || order.status === 'en-livraison'
 
-  const steps = [
+  // Déjà fabriqué: paid at once, so « Payée » → « En livraison » → « Livrée ».
+  // Deposit and balance steps are for sur commande and sur mesure only.
+  const readyMade = order.type === 'disponible'
+  const afterDelivery = order.status === 'probleme-signale' || order.status === 'remboursee'
+  const readyMadeSteps = [
+    {
+      title: 'Payée',
+      subtitle: `${formatFcfa(total)} · ${order.date}`,
+      state: 'done',
+    },
+    {
+      title: 'En livraison',
+      subtitle: 'Le menuisier arrive aujourd’hui',
+      state: order.status === 'en-livraison' ? 'active' : afterDelivery ? 'done' : 'pending',
+    },
+    {
+      title: 'Livrée',
+      subtitle: order.deliveredAt ? 'Code confirmé par le menuisier' : 'Donnez votre code au menuisier',
+      state: order.deliveredAt ? 'done' : 'pending',
+    },
+  ]
+
+  const steps = readyMade ? readyMadeSteps : [
     {
       title: 'Acompte payé',
       subtitle: order.date,
-      state:
-        order.status === 'devis-en-attente' || order.status === 'devis-recu'
-          ? 'pending'
-          : 'done',
+      state: 'done',
     },
     {
       title: isPaidInFull ? 'Fabriquée et payée' : 'En fabrication',
@@ -57,16 +86,8 @@ export function OrderTrackingPage() {
       ? [
           {
             title: 'En livraison',
-            subtitle:
-              order.status === 'livree'
-                ? 'Remise effectuée'
-                : 'Le menuisier arrive aujourd’hui',
-            state:
-              order.status === 'livree'
-                ? 'done'
-                : order.status === 'en-livraison'
-                  ? 'active'
-                  : 'pending',
+            subtitle: 'Le menuisier arrive aujourd’hui',
+            state: order.status === 'en-livraison' ? 'active' : 'pending',
           },
         ]
       : [
@@ -78,11 +99,8 @@ export function OrderTrackingPage() {
         ]),
     {
       title: 'Livrée',
-      subtitle:
-        order.status === 'livree'
-          ? 'Livraison confirmée avec votre code'
-          : 'Donnez votre code au menuisier',
-      state: order.status === 'livree' ? 'done' : 'pending',
+      subtitle: 'Donnez votre code au menuisier',
+      state: 'pending',
     },
   ]
 
@@ -114,6 +132,42 @@ export function OrderTrackingPage() {
           ? `${formatFcfa(total)} payés`
           : `acompte de ${formatFcfa(order.paidAmountFcfa)} payé`}
       </p>
+
+      {/* Problem reported, and the SUNU MEUBLE team's decision. */}
+      {order.status === 'probleme-signale' && (
+        <div className="mt-6 rounded-[14px] border border-[#F0D3CE] bg-[#FBEDEB] px-5 py-4 text-[14px] text-[#7A201A]">
+          <p className="font-semibold">Signalement envoyé{order.problemSummary ? ` : « ${order.problemSummary} »` : ''}</p>
+          <p className="mt-1">
+            L’équipe SUNU MEUBLE vous répond sous 48 h. Votre paiement reste bloqué jusqu’à sa décision.
+          </p>
+        </div>
+      )}
+      {order.problemDecision && (
+        <div
+          className={`mt-6 rounded-[14px] border px-5 py-4 text-[14px] ${
+            order.status === 'remboursee'
+              ? 'border-[#D9E6D3] bg-[#EEF4EC] text-[#2F5A28]'
+              : 'border-[#EFDCC6] bg-[#FBF3EA] text-[#4B2F13]'
+          }`}
+        >
+          <p className="font-semibold">
+            {order.problemDecision.decision === 'remboursement'
+              ? 'Décision de l’équipe : remboursement'
+              : order.problemDecision.decision === 'reparation'
+                ? 'Décision de l’équipe : réparation par le menuisier'
+                : 'Décision de l’équipe : échange du meuble'}
+          </p>
+          <p className="mt-1">{order.problemDecision.message}</p>
+        </div>
+      )}
+      {order.status === 'remboursee' && !order.problemDecision && (
+        <div className="mt-6 rounded-[14px] border border-[#E6DCCB] bg-[#F3E9DC] px-5 py-4 text-[14px] text-[#4B2F13]">
+          <p className="font-semibold">Commande annulée par l’équipe SUNU MEUBLE</p>
+          <p className="mt-1">
+            {formatFcfa(order.paidAmountFcfa)} vous sont remboursés sur {order.paymentMethod} sous 24 heures.
+          </p>
+        </div>
+      )}
 
       <div className="mt-8 grid grid-cols-1 items-start gap-7 lg:grid-cols-12">
         {/* Timeline card */}
@@ -177,7 +231,11 @@ export function OrderTrackingPage() {
             {order.status === 'en-livraison' && (
               <button
                 type="button"
-                onClick={() => updateOrderStatus(order.id, 'livree')}
+                onClick={() => {
+                  updateOrderStatus(order.id, 'livree')
+                  // Next step after receiving the furniture: the review page.
+                  navigate(`/mes-commandes/${order.id}/avis`)
+                }}
                 className="inline-flex h-11 cursor-pointer items-center justify-center rounded-[10px] bg-[#A5601A] px-7 text-[14px] font-semibold text-white hover:bg-[#8E5013]"
               >
                 J’ai reçu mon meuble
@@ -195,7 +253,7 @@ export function OrderTrackingPage() {
               </button>
             )}
 
-            {order.status !== 'livree' && order.status !== 'probleme-signale' && (
+            {order.status !== 'probleme-signale' && order.status !== 'remboursee' && (
               <Link
                 to={`/mes-commandes/${order.id}/signaler`}
                 className="text-[13.5px] font-semibold text-[#9B2C24] underline underline-offset-2 hover:text-[#7A201A]"
@@ -275,9 +333,7 @@ export function OrderTrackingPage() {
               <div className="flex items-center justify-between">
                 <span className="text-[#7A6650]">Paiement</span>
                 <span className="font-semibold text-[#3F7D43]">
-                  {order.status === 'livree'
-                    ? 'Versé au menuisier'
-                    : 'Bloqué jusqu’à la livraison'}
+                  Bloqué jusqu’à la livraison
                 </span>
               </div>
             </div>

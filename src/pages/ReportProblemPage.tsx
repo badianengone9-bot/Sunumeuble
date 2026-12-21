@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { ArrowLeft, Camera, CheckCircle2 } from 'lucide-react'
 import { useOrders } from '../context/OrdersContext'
+import { toStoredPhoto } from '../components/PhotoUploader'
 
 const REASONS = [
   'Je n’ai pas reçu mon meuble',
@@ -36,16 +37,25 @@ export function ReportProblemPage() {
     )
   }
 
-  function handleFile(e: React.ChangeEvent<HTMLInputElement>) {
+  async function handleFile(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0]
     if (!file) return
-    setPreview(URL.createObjectURL(file))
+    // Kept as a small data URL so the SUNU MEUBLE team sees it in the back office.
+    try {
+      setPreview(await toStoredPhoto(file))
+    } catch {
+      setPreview(URL.createObjectURL(file))
+    }
   }
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
     if (!order) return
-    reportProblem(order.id, `${reason}${details ? ` — ${details}` : ''}`)
+    reportProblem(
+      order.id,
+      `${reason}${details ? ` — ${details}` : ''}`,
+      preview?.startsWith('data:') ? preview : undefined,
+    )
     setSent(true)
   }
 

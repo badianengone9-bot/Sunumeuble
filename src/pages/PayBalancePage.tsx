@@ -6,6 +6,7 @@ import { useOrders } from '../context/OrdersContext'
 import { CheckoutHeader } from '../components/CheckoutHeader'
 import { PaymentMethodSelector } from '../components/PaymentMethodSelector'
 import { Header } from '../components/Header'
+import { OrderStateNotice } from '../components/OrderStateNotice'
 
 export function PayBalancePage() {
   const { orderId } = useParams()
@@ -39,6 +40,23 @@ export function PayBalancePage() {
             Mes commandes
           </Link>
         </div>
+      </>
+    )
+  }
+
+  if (order.status !== 'prete-payer-reste' && view !== 'done') {
+    return (
+      <>
+        <Header />
+        <OrderStateNotice
+          orderId={order.id}
+          title="Rien à payer pour le moment"
+          message={
+            order.status === 'en-livraison' || order.status === 'livree'
+              ? 'Cette commande est déjà entièrement payée.'
+              : 'Vous pourrez payer le reste dès que le menuisier aura terminé votre meuble. Vous recevrez un SMS.'
+          }
+        />
       </>
     )
   }

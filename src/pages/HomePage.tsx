@@ -9,7 +9,8 @@ import {
   ShieldCheck,
   Smartphone,
 } from 'lucide-react'
-import { HERO_IMAGE, PRODUCTS } from '../data/catalog'
+import { HERO_IMAGE } from '../data/catalog'
+import { useCatalog } from '../context/PublicationsContext'
 import { CategoryPills } from '../components/CategoryPills'
 import { ProductCard } from '../components/ProductCard'
 import { ProductDetailModal } from '../components/ProductDetailModal'
@@ -17,6 +18,7 @@ import type { CategoryId, Product } from '../types'
 
 export function HomePage() {
   const navigate = useNavigate()
+  const products = useCatalog()
   const [searchQuery, setSearchQuery] = useState('')
   const [selectedCategory, setSelectedCategory] = useState<CategoryId>('Tout')
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null)
@@ -24,10 +26,10 @@ export function HomePage() {
   const featuredProducts = useMemo(() => {
     const filtered =
       selectedCategory === 'Tout'
-        ? PRODUCTS
-        : PRODUCTS.filter((p) => p.category === selectedCategory)
+        ? products
+        : products.filter((p) => p.category === selectedCategory)
     return filtered.slice(0, 4)
-  }, [selectedCategory])
+  }, [products, selectedCategory])
 
   function handleSearchSubmit(e: React.FormEvent) {
     e.preventDefault()

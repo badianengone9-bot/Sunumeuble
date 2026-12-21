@@ -1,23 +1,27 @@
 import { useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, Navigate, useParams } from 'react-router-dom'
 import { ArrowLeft, Check, Lock } from 'lucide-react'
-import { ARTISANS, PRODUCTS, formatFcfa } from '../data/catalog'
+import { formatFcfa } from '../data/catalog'
+import { useArtisans, useCatalog } from '../context/PublicationsContext'
 import { useOrders } from '../context/OrdersContext'
 import { CheckoutHeader } from '../components/CheckoutHeader'
 import { PaymentMethodSelector } from '../components/PaymentMethodSelector'
 import { Header } from '../components/Header'
+import { OrderStateNotice } from '../components/OrderStateNotice'
 import type { OrderItem } from '../types'
 
 export function CheckoutPage() {
   const { productId, quoteOrderId } = useParams()
   const { orders, addOrder, acceptQuote } = useOrders()
+  const products = useCatalog()
+  const ARTISANS = useArtisans()
 
   // Either ordering a catalog product or accepting a custom quote
   const quoteOrder = quoteOrderId
     ? orders.find((o) => o.id === quoteOrderId)
     : undefined
   const product = productId
-    ? PRODUCTS.find((p) => p.id === productId)
+    ? products.find((p) => p.id === productId)
     : undefined
 
   const artisan = product
@@ -58,6 +62,11 @@ export function CheckoutPage() {
   const [paymentPhone, setPaymentPhone] = useState(phone)
   const [confirmedOrder, setConfirmedOrder] = useState<OrderItem | null>(null)
 
+  // "Prix sur devis": no direct purchase, send the client to the quote request.
+  if (product?.priceOnQuote) {
+    return <Navigate to={`/demande-sur-mesure?artisan=${product.artisanId}`} replace />
+  }
+
   if (!product && !quoteOrder) {
     return (
       <>
@@ -73,6 +82,20 @@ export function CheckoutPage() {
             Retour au catalogue
           </Link>
         </div>
+      </>
+    )
+  }
+
+  if (quoteOrder && quoteOrder.status !== 'devis-recu' && !confirmedOrder) {
+    return (
+      <>
+        <Header />
+        <OrderStateNotice
+          orderId={quoteOrder.id}
+          showTracking={quoteOrder.status !== 'devis-en-attente'}
+          title="Ce devis ne peut plus être payé"
+          message="Ce devis a déjà été accepté, ou il n’a pas encore été envoyé par le menuisier."
+        />
       </>
     )
   }
@@ -247,7 +270,11 @@ export function CheckoutPage() {
       <section className="mx-auto max-w-[1160px] px-5 pb-20 pt-9 sm:px-8">
         {step === 1 ? (
           <Link
-            to={isCustomQuote ? `/mes-commandes/${quoteOrder?.id}/devis` : '/realisations'}
+            to={
+              isCustomQuote
+                ? `/mes-commandes/${quoteOrder?.id}/devis`
+                : `/realisations/${product?.id}`
+            }
             className="inline-flex items-center gap-1.5 text-[13.5px] font-semibold text-[#A5601A] hover:text-[#8E5013]"
           >
             <ArrowLeft className="h-4 w-4" />
@@ -482,7 +509,7 @@ export function CheckoutPage() {
           <div className="mt-8 flex flex-col-reverse justify-between gap-3 sm:flex-row">
             {step === 1 ? (
               <Link
-                to="/realisations"
+                to={isCustomQuote ? `/mes-commandes/${quoteOrder?.id}/devis` : '/realisations'}
                 className="inline-flex h-12 items-center justify-center rounded-[10px] border border-[#4B2F13] bg-white px-10 text-[14.5px] font-semibold text-[#4B2F13] hover:bg-[#F3E9DC]"
               >
                 Retour

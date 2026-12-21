@@ -7,6 +7,8 @@ export type CategoryId =
   | 'Cuisines'
   | 'Portes'
 
+export type FurnitureCategory = Exclude<CategoryId, 'Tout'>
+
 export type AvailabilityType = 'disponible' | 'sur-commande'
 
 export interface Artisan {
@@ -25,13 +27,31 @@ export interface Artisan {
   avatar: string
 }
 
+/** A client's review, shown on the carpenter's profile. */
+export interface ArtisanReview {
+  id: string
+  artisanId: string
+  /** 1 to 5. */
+  rating: number
+  comment: string
+  /** Client's first name. */
+  clientName: string
+  /** Furniture bought: « Lit », « Armoire »… */
+  furniture: string
+  /** « 12 déc. 2026 » */
+  date: string
+}
+
 export interface Product {
   id: string
   title: string
-  category: Exclude<CategoryId, 'Tout'>
+  category: FurnitureCategory
   availability: AvailabilityType
   leadTimeDays?: number
+  /** Ignored when `priceOnQuote` is true. */
   priceFcfa: number
+  /** "Prix sur devis": no fixed price, the client asks for a quote. */
+  priceOnQuote?: boolean
   artisanId: string
   artisanName: string
   city: string
@@ -49,12 +69,28 @@ export type OrderStatus =
   | 'en-livraison'
   | 'livree'
   | 'probleme-signale'
+  | 'remboursee'
 
 export interface DeliveryAddress {
   fullName: string
   phone: string
   neighborhood: string
   landmark: string
+}
+
+export interface OrderReview {
+  /** Overall rating, 1 to 5. */
+  rating: number
+  comment: string
+  date: string
+}
+
+/** Decision of the SUNU MEUBLE team on a reported problem. */
+export interface ProblemDecision {
+  decision: 'reparation' | 'echange' | 'remboursement'
+  message: string
+  /** ISO date-time. */
+  date: string
 }
 
 export interface OrderItem {
@@ -81,4 +117,14 @@ export interface OrderItem {
   customerMessage?: string
   deliveryAddress: DeliveryAddress
   problemSummary?: string
+  /** ISO date-time at which the client confirmed receiving the furniture. */
+  deliveredAt?: string
+  /** ISO date-time of the first payment. */
+  paidAt?: string
+  /** ISO date-time and photo of the problem report. */
+  problemAt?: string
+  problemPhoto?: string
+  problemDecision?: ProblemDecision
+  refundedAt?: string
+  review?: OrderReview
 }

@@ -1,19 +1,26 @@
 import { useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { ArrowLeft, ArrowRight, Check, Plus } from 'lucide-react'
 import {
-  ARTISANS,
   DAKAR_NEIGHBORHOODS,
   SALON_SUR_MESURE_IMAGE,
 } from '../data/catalog'
 import { useOrders } from '../context/OrdersContext'
+import { useArtisans } from '../context/PublicationsContext'
 
 export function CustomRequestPage() {
   const { addOrder } = useOrders()
+  const [searchParams] = useSearchParams()
+  const ARTISANS = useArtisans()
+  const requestedArtisan = ARTISANS.find(
+    (a) => a.id === searchParams.get('artisan'),
+  )
   const [step, setStep] = useState<1 | 2 | 3 | 4>(1)
   const [previewUrl, setPreviewUrl] = useState<string | null>(null)
   const [message, setMessage] = useState('')
-  const [selectedArtisanId, setSelectedArtisanId] = useState(ARTISANS[0].id)
+  const [selectedArtisanId, setSelectedArtisanId] = useState(
+    requestedArtisan?.id ?? ARTISANS[0].id,
+  )
   const [fullName, setFullName] = useState('')
   const [phone, setPhone] = useState('')
   const [neighborhood, setNeighborhood] = useState('')
@@ -103,10 +110,10 @@ export function CustomRequestPage() {
             Retour au catalogue
           </Link>
           <Link
-            to="/menuisiers"
+            to="/mes-commandes"
             className="inline-flex h-12 items-center justify-center rounded-[10px] bg-[#A5601A] px-9 text-[14.5px] font-semibold text-white hover:bg-[#8E5013]"
           >
-            Voir le profil de l’artisan
+            Suivre ma demande
           </Link>
         </div>
       </section>
@@ -282,7 +289,7 @@ export function CustomRequestPage() {
                       </div>
                     </div>
                     <Link
-                      to="/menuisiers"
+                      to={`/menuisiers/${artisan.id}`}
                       onClick={(e) => e.stopPropagation()}
                       className="mt-3.5 inline-flex items-center gap-1 text-[13.5px] font-semibold text-[#A5601A] hover:underline"
                     >

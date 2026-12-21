@@ -2,6 +2,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import { ArrowLeft } from 'lucide-react'
 import { formatFcfa } from '../data/catalog'
 import { useOrders } from '../context/OrdersContext'
+import { OrderStateNotice } from '../components/OrderStateNotice'
 
 export function QuoteDetailPage() {
   const { orderId } = useParams()
@@ -22,6 +23,21 @@ export function QuoteDetailPage() {
           Mes commandes
         </Link>
       </section>
+    )
+  }
+
+  if (order.status !== 'devis-recu') {
+    return (
+      <OrderStateNotice
+        orderId={order.id}
+        showTracking={order.status !== 'devis-en-attente'}
+        title={order.status === 'devis-en-attente' ? 'Devis en préparation' : 'Aucun devis à accepter'}
+        message={
+          order.status === 'devis-en-attente'
+            ? `${order.artisanName} n’a pas encore envoyé son devis. Vous recevrez un SMS dès qu’il arrive.`
+            : 'Le devis de cette commande a déjà été traité.'
+        }
+      />
     )
   }
 

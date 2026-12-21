@@ -1,4 +1,4 @@
-import { formatFcfa } from '../data/catalog'
+import { formatProductPrice } from '../data/catalog'
 import type { Product } from '../types'
 
 interface ProductCardProps {
@@ -25,7 +25,7 @@ export function ProductCard({
       }}
       tabIndex={0}
       role="button"
-      aria-label={`Voir ${product.title} à ${formatFcfa(product.priceFcfa)} par ${product.artisanName}`}
+      aria-label={`Voir ${product.title} · ${formatProductPrice(product)} · par ${product.artisanName}`}
       className={`flex h-full cursor-pointer flex-col rounded-[18px] border border-[#E6DCCB] bg-white p-3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#A5601A] ${
         animated ? 'card-discover-hover hover:border-[#D4C2A8]' : ''
       }`}
@@ -58,7 +58,7 @@ export function ProductCard({
         </div>
 
         <p className="mt-auto pt-6 text-[21px] font-extrabold tracking-tight text-[#4B2F13] tabular-nums">
-          {formatFcfa(product.priceFcfa)}
+          {formatProductPrice(product)}
         </p>
 
         <p className="mt-1 text-[13.5px] text-[#7A6650]">

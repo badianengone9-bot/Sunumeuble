@@ -1,11 +1,16 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import {
   ArrowLeft,
   CheckCircle2,
   Eye,
   EyeOff,
+  LogOut,
+  Mail,
+  MapPin,
+  MessageCircle,
   Pencil,
+  Phone,
   Plus,
   Trash2,
 } from 'lucide-react'
@@ -15,26 +20,29 @@ import {
   CARPENTER_SALES,
   PRODUCTS,
   SALON_SUR_MESURE_IMAGE,
+  CATEGORY_SINGULAR,
+  FURNITURE_CATEGORIES,
   formatFcfa,
+  formatProductPrice,
 } from '../data/catalog'
+import { usePublications, type WorkshopPub } from '../context/PublicationsContext'
+import type { FurnitureCategory } from '../types'
+import { SenegalPhoneInput } from '../components/SenegalPhoneInput'
+import { PhotoUploader } from '../components/PhotoUploader'
+import {
+  CarpenterProfileEdit,
+  type CarpenterProfile,
+} from '../components/CarpenterProfileEdit'
 
-type ScreenMode = 'landing' | 'login' | 'register' | 'dashboard'
+type ScreenMode = 'landing' | 'login' | 'register' | 'forgot' | 'dashboard'
 type DashboardTab =
   | 'overview'
   | 'publications'
   | 'add'
   | 'orders'
   | 'profile'
+  | 'profile-edit'
   | 'sales'
-
-interface WorkshopPub {
-  id: string
-  title: string
-  availability: 'disponible' | 'sur-commande'
-  priceFcfa: number
-  image: string
-  visible: boolean
-}
 
 interface ReceivedItem {
   id: string
@@ -48,25 +56,6 @@ interface ReceivedItem {
   customerMessage?: string
   location: string
 }
-
-const INITIAL_PUBS: WorkshopPub[] = [
-  {
-    id: PRODUCTS[0].id,
-    title: PRODUCTS[0].title,
-    availability: 'disponible',
-    priceFcfa: 185000,
-    image: PRODUCTS[0].image,
-    visible: true,
-  },
-  {
-    id: PRODUCTS[1].id,
-    title: PRODUCTS[1].title,
-    availability: 'sur-commande',
-    priceFcfa: 240000,
-    image: PRODUCTS[1].image,
-    visible: true,
-  },
-]
 
 const RECEIVED_ORDERS: ReceivedItem[] = [
   {
@@ -115,21 +104,52 @@ const SIDEBAR_ITEMS: { id: DashboardTab; label: string }[] = [
   { id: 'sales', label: 'Mes ventes et revenus' },
 ]
 
+const AUTH_KEY = 'sunu-meuble:carpenter-session'
+/** "Se souvenir de moi": keeps the session and the phone number across visits. */
+const REMEMBER_KEY = 'sunu-meuble:carpenter-remember'
+const PIN_LENGTH = 4
+
+/** The URL decides the screen; the dashboard is only reachable once signed in. */
+function resolveScreen(mode: string | null, loggedIn: boolean): ScreenMode {
+  if (loggedIn) return 'dashboard'
+  if (mode === 'login' || mode === 'register' || mode === 'forgot') return mode
+  if (mode === 'dashboard') return 'login'
+  return 'landing'
+}
+
+function parseTab(value: string | null): DashboardTab {
+  if (value === 'profile-edit') return value
+  return SIDEBAR_ITEMS.some((item) => item.id === value)
+    ? (value as DashboardTab)
+    : 'overview'
+}
+
+function readSession(): boolean {
+  try {
+    return (
+      window.sessionStorage.getItem(AUTH_KEY) === '1' ||
+      window.localStorage.getItem(AUTH_KEY) === '1'
+    )
+  } catch {
+    return false
+  }
+}
+
+function readRememberedPhone(): string {
+  try {
+    return window.localStorage.getItem(REMEMBER_KEY) ?? ''
+  } catch {
+    return ''
+  }
+}
+
 export function CarpenterSpacePage() {
   const [searchParams, setSearchParams] = useSearchParams()
   const artisan = ARTISANS[0]
 
-  const modeParam = searchParams.get('mode')
-  const [screen, setScreen] = useState<ScreenMode>(
-    modeParam === 'login'
-      ? 'login'
-      : modeParam === 'register'
-        ? 'register'
-        : modeParam === 'dashboard'
-          ? 'dashboard'
-          : 'landing',
-  )
-  const [tab, setTab] = useState<DashboardTab>('orders')
+  const [loggedIn, setLoggedIn] = useState(readSession)
+  const screen = resolveScreen(searchParams.get('mode'), loggedIn)
+  const tab = parseTab(searchParams.get('tab'))
   const [selectedRequest, setSelectedRequest] = useState<ReceivedItem | null>(
     null,
   )
@@ -137,67 +157,168 @@ export function CarpenterSpacePage() {
   const [quotePrice, setQuotePrice] = useState('350000')
   const [quoteDays, setQuoteDays] = useState('21')
 
-  const [pubs, setPubs] = useState<WorkshopPub[]>(INITIAL_PUBS)
-  const [newTitle, setNewTitle] = useState('')
+  // Shared with the catalogue: what is published here shows to clients.
+  const { pubs, addPub, updatePub, removePub, moderationOf } = usePublications()
+  const [newCategory, setNewCategory] = useState<FurnitureCategory | ''>('')
+  const [priceMode, setPriceMode] = useState<'fixe' | 'devis'>('fixe')
   const [newPrice, setNewPrice] = useState('')
   const [newType, setNewType] = useState<'disponible' | 'sur-commande'>('disponible')
   const [pubSaved, setPubSaved] = useState(false)
+  const [editingPubId, setEditingPubId] = useState<string | null>(null)
+  const [newPhotos, setNewPhotos] = useState<string[]>([])
+  const [photosError, setPhotosError] = useState<string | null>(null)
 
-  const [profileName, setProfileName] = useState(artisan.name)
-  const [profileWorkshop, setProfileWorkshop] = useState(artisan.shortLocation)
-  const [profilePhone, setProfilePhone] = useState(artisan.phone)
-  const [profileSaved, setProfileSaved] = useState(false)
+  const [readyMarked, setReadyMarked] = useState<Record<string, boolean>>({})
+  const [messageOpen, setMessageOpen] = useState(false)
+  const [messageText, setMessageText] = useState('')
+  const [messageSent, setMessageSent] = useState(false)
+  const [resetSent, setResetSent] = useState(false)
+  const [authPhone, setAuthPhone] = useState(readRememberedPhone)
+  const [authPin, setAuthPin] = useState('')
+  const [rememberMe, setRememberMe] = useState(() => readRememberedPhone() !== '')
+  const [forgotPhone, setForgotPhone] = useState('')
+  const [logoutOpen, setLogoutOpen] = useState(false)
+  const logoutCancelRef = useRef<HTMLButtonElement>(null)
 
+  // Confirmation pop-up: focus "Annuler" and close with the Escape key.
   useEffect(() => {
-    const p = searchParams.get('mode')
-    if (p === 'login') setScreen('login')
-    else if (p === 'register') setScreen('register')
-    else if (p === 'dashboard') setScreen('dashboard')
-    else setScreen('landing')
-  }, [searchParams])
-
-  function goToScreen(next: ScreenMode) {
-    setScreen(next)
-    if (next === 'landing') {
-      setSearchParams({}, { replace: true })
-    } else {
-      setSearchParams({ mode: next }, { replace: true })
+    if (!logoutOpen) return
+    logoutCancelRef.current?.focus()
+    function onKey(e: KeyboardEvent) {
+      if (e.key === 'Escape') setLogoutOpen(false)
     }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [logoutOpen])
+
+  const [profile, setProfile] = useState<CarpenterProfile>(() => ({
+    avatar: artisan.avatar,
+    name: artisan.name,
+    workshopName: `Atelier ${artisan.name.split(' ').slice(-1)[0]}`,
+    specialty: artisan.specialty,
+    neighborhood: `${artisan.shortLocation}, ${artisan.city}`,
+    address: '',
+    phone: artisan.phone,
+    whatsapp: artisan.phone,
+    email: '',
+    experienceYears: artisan.experienceYears,
+    bio: artisan.bio,
+  }))
+  const [profileSaved, setProfileSaved] = useState(false)
+  const profileName = profile.name
+  const profileWorkshop = profile.neighborhood
+
+  function goToScreen(next: Exclude<ScreenMode, 'dashboard'>) {
+    setSearchParams(next === 'landing' ? {} : { mode: next })
+    window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior })
+  }
+
+  /** Each dashboard tab has its own URL, so refresh and the back button work. */
+  function setTab(next: DashboardTab) {
+    setSearchParams({ mode: 'dashboard', tab: next })
     window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior })
   }
 
   function handleAuthSubmit(e: React.FormEvent) {
     e.preventDefault()
-    setTab('orders')
-    goToScreen('dashboard')
+    const remember = screen === 'login' && rememberMe
+    try {
+      if (remember) {
+        // Stays signed in after the browser is closed, and pre-fills the number.
+        window.localStorage.setItem(AUTH_KEY, '1')
+        window.localStorage.setItem(REMEMBER_KEY, authPhone)
+      } else {
+        window.sessionStorage.setItem(AUTH_KEY, '1')
+        if (screen === 'login') window.localStorage.removeItem(REMEMBER_KEY)
+      }
+    } catch {
+      // Storage unavailable: stay signed in for this page only.
+    }
+    setAuthPin('')
+    setLoggedIn(true)
+    setSearchParams({ mode: 'dashboard', tab: 'overview' }, { replace: true })
   }
 
-  function toggleVisibility(id: string) {
-    setPubs((prev) =>
-      prev.map((p) => (p.id === id ? { ...p, visible: !p.visible } : p)),
-    )
+  function handleLogout() {
+    try {
+      window.sessionStorage.removeItem(AUTH_KEY)
+      // The remembered number is kept to pre-fill the next login.
+      window.localStorage.removeItem(AUTH_KEY)
+    } catch {
+      // ignore
+    }
+    setLoggedIn(false)
+    setLogoutOpen(false)
+    closeRequest()
+    // replace: the back button must not reopen the dashboard after logging out.
+    setSearchParams({}, { replace: true })
+    window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior })
   }
 
-  function removePub(id: string) {
-    setPubs((prev) => prev.filter((p) => p.id !== id))
+  function toggleVisibility(pub: WorkshopPub) {
+    updatePub(pub.id, { visible: !pub.visible })
+  }
+
+  function startAddPub() {
+    setEditingPubId(null)
+    setNewCategory('')
+    setPriceMode('fixe')
+    setNewPrice('')
+    setNewType('disponible')
+    setNewPhotos([])
+    setPhotosError(null)
+    setTab('add')
+  }
+
+  function startEditPub(pub: WorkshopPub) {
+    setEditingPubId(pub.id)
+    setNewCategory(pub.category)
+    setPriceMode(pub.priceFcfa === null ? 'devis' : 'fixe')
+    setNewPrice(pub.priceFcfa === null ? '' : String(pub.priceFcfa))
+    setNewType(pub.availability)
+    setNewPhotos(pub.images.length ? pub.images : [pub.image])
+    setPhotosError(null)
+    setTab('add')
+  }
+
+  function closeRequest() {
+    setSelectedRequest(null)
+    setQuoteSent(false)
+    setMessageOpen(false)
+    setMessageText('')
+    setMessageSent(false)
   }
 
   function handleAddPub(e: React.FormEvent) {
     e.preventDefault()
-    const created: WorkshopPub = {
-      id: `pub-${Date.now()}`,
-      title: newTitle.trim() || 'Nouveau meuble',
-      availability: newType,
-      priceFcfa: Number(newPrice.replace(/\D/g, '')) || 190000,
-      image: PRODUCTS[2].image,
-      visible: true,
+    if (newPhotos.length === 0) {
+      setPhotosError('Ajoutez au moins une photo de votre meuble.')
+      document.getElementById('pub-photos')?.closest('div')?.scrollIntoView({
+        behavior: 'smooth',
+        block: 'center',
+      })
+      return
     }
-    setPubs((prev) => [created, ...prev])
-    setNewTitle('')
-    setNewPrice('')
+    if (!newCategory) return // the select is required: the browser asks for it
+    const data = {
+      // The name shown on the card comes from the category ("Lits" -> "Lit").
+      title: CATEGORY_SINGULAR[newCategory],
+      category: newCategory,
+      availability: newType,
+      priceFcfa: priceMode === 'devis' ? null : Number(newPrice),
+      image: newPhotos[0],
+      images: newPhotos,
+    }
+    if (editingPubId) updatePub(editingPubId, data)
+    else addPub(data)
     setPubSaved(true)
     setTimeout(() => {
       setPubSaved(false)
+      setEditingPubId(null)
+      setNewCategory('')
+      setPriceMode('fixe')
+      setNewPrice('')
+      setNewPhotos([])
       setTab('publications')
     }, 800)
   }
@@ -261,15 +382,91 @@ export function CarpenterSpacePage() {
           </div>
 
           <div className="lg:col-span-6">
-            <div className="group overflow-hidden rounded-[22px] shadow-[0_14px_38px_rgba(75,47,19,0.12)]">
+            <div className="overflow-hidden rounded-[22px] shadow-[0_14px_38px_rgba(75,47,19,0.12)]">
               <img
                 src={CARPENTER_HERO_IMAGE}
                 alt="Menuisier sénégalais dans son atelier à Dakar"
-                className="card-hover-zoom-img aspect-[507/448] w-full object-cover"
+                className="aspect-[507/448] w-full object-cover"
               />
             </div>
           </div>
         </div>
+      </section>
+    )
+  }
+
+  /* ── 2a. Code PIN oublié ──────────────────────────────────────────── */
+  if (screen === 'forgot') {
+    return (
+      <section className="mx-auto max-w-[540px] px-5 pb-24 pt-10 sm:px-8">
+        <button
+          type="button"
+          onClick={() => goToScreen('login')}
+          className="inline-flex cursor-pointer items-center gap-1.5 text-[13.5px] font-semibold text-[#A5601A] hover:text-[#8E5013]"
+        >
+          <ArrowLeft className="h-4 w-4" />
+          Retour à la connexion
+        </button>
+
+        <p className="mt-5 text-[12px] font-bold uppercase tracking-[0.08em] text-[#A5601A]">
+          Accès à votre atelier
+        </p>
+        <h1 className="mt-1.5 font-display text-[38px] font-bold leading-tight text-[#4B2F13]">
+          Code PIN oublié
+        </h1>
+        <p className="mt-2 text-[15px] text-[#6B543E]">
+          Entrez votre numéro : nous vous envoyons un code par SMS pour
+          choisir un nouveau code PIN.
+        </p>
+
+        {resetSent ? (
+          <div className="mt-7 rounded-[20px] border border-[#E6DCCB] bg-white p-6 sm:p-8">
+            <p className="flex items-center gap-2 text-[15px] font-bold text-[#3F7D43]">
+              <CheckCircle2 className="h-5 w-5" />
+              Code envoyé par SMS
+            </p>
+            <p className="mt-2 text-[14px] text-[#6B543E]">
+              Suivez le lien reçu pour choisir un nouveau code PIN, puis
+              reconnectez-vous.
+            </p>
+            <button
+              type="button"
+              onClick={() => goToScreen('login')}
+              className="mt-5 inline-flex h-12 w-full cursor-pointer items-center justify-center rounded-[10px] bg-[#A5601A] text-[15px] font-semibold text-white hover:bg-[#8E5013]"
+            >
+              Retour à la connexion
+            </button>
+          </div>
+        ) : (
+          <form
+            onSubmit={(e) => {
+              e.preventDefault()
+              setResetSent(true)
+            }}
+            className="mt-7 space-y-4 rounded-[20px] border border-[#E6DCCB] bg-white p-6 sm:p-8"
+          >
+            <div>
+              <label
+                htmlFor="forgot-phone"
+                className="mb-1.5 block text-[13.5px] font-semibold text-[#4B2F13]"
+              >
+                Numéro de téléphone
+              </label>
+              <SenegalPhoneInput
+                id="forgot-phone"
+                required
+                digits={forgotPhone}
+                onChange={setForgotPhone}
+              />
+            </div>
+            <button
+              type="submit"
+              className="inline-flex h-12 w-full cursor-pointer items-center justify-center rounded-[10px] bg-[#A5601A] text-[15px] font-semibold text-white hover:bg-[#8E5013]"
+            >
+              Recevoir un code
+            </button>
+          </form>
+        )}
       </section>
     )
   }
@@ -296,7 +493,7 @@ export function CarpenterSpacePage() {
         </h1>
         <p className="mt-2 text-[15px] text-[#6B543E]">
           {isLogin
-            ? 'Entrez votre numéro de téléphone et votre mot de passe.'
+            ? 'Entrez votre numéro de téléphone et votre code PIN.'
             : 'Rejoignez SUNU MEUBLE gratuitement et commencez à vendre.'}
         </p>
 
@@ -344,14 +541,13 @@ export function CarpenterSpacePage() {
               htmlFor="auth-phone"
               className="mb-1.5 block text-[13.5px] font-semibold text-[#4B2F13]"
             >
-              Numéro de téléphone (+221)
+              Numéro de téléphone
             </label>
-            <input
+            <SenegalPhoneInput
               id="auth-phone"
-              type="tel"
               required
-              placeholder="77 000 00 00"
-              className="h-11 w-full rounded-[10px] border border-[#E6DCCB] px-3.5 text-[14px] focus:border-[#A5601A] focus:outline-none"
+              digits={authPhone}
+              onChange={setAuthPhone}
             />
           </div>
 
@@ -360,16 +556,39 @@ export function CarpenterSpacePage() {
               htmlFor="auth-pass"
               className="mb-1.5 block text-[13.5px] font-semibold text-[#4B2F13]"
             >
-              Mot de passe
+              {isLogin ? 'Code PIN' : 'Choisissez un code PIN'}{' '}
+              <span className="font-normal text-[#7A6650]">(4 chiffres)</span>
             </label>
             <input
               id="auth-pass"
               type="password"
+              inputMode="numeric"
+              autoComplete={isLogin ? 'current-password' : 'new-password'}
               required
-              placeholder="••••••••"
-              className="h-11 w-full rounded-[10px] border border-[#E6DCCB] px-3.5 text-[14px] focus:border-[#A5601A] focus:outline-none"
+              maxLength={PIN_LENGTH}
+              minLength={PIN_LENGTH}
+              pattern={`\\d{${PIN_LENGTH}}`}
+              title="Le code PIN contient exactement 4 chiffres"
+              value={authPin}
+              onChange={(e) =>
+                setAuthPin(e.target.value.replace(/\D/g, '').slice(0, PIN_LENGTH))
+              }
+              placeholder="••••"
+              className="h-11 w-full rounded-[10px] border border-[#E6DCCB] px-3.5 text-[18px] tracking-[0.5em] focus:border-[#A5601A] focus:outline-none"
             />
           </div>
+
+          {isLogin && (
+            <label className="flex cursor-pointer items-center gap-2.5 text-[14px] text-[#4B2F13] select-none">
+              <input
+                type="checkbox"
+                checked={rememberMe}
+                onChange={(e) => setRememberMe(e.target.checked)}
+                className="h-[18px] w-[18px] cursor-pointer rounded border-[#CFC1AE] accent-[#A5601A]"
+              />
+              Se souvenir de moi
+            </label>
+          )}
 
           <button
             type="submit"
@@ -389,22 +608,39 @@ export function CarpenterSpacePage() {
                 : 'Déjà un compte ? Se connecter'}
             </button>
             {isLogin && (
-              <span className="cursor-pointer hover:underline">
-                Mot de passe oublié ?
-              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  setResetSent(false)
+                  goToScreen('forgot')
+                }}
+                className="cursor-pointer hover:underline"
+              >
+                Code PIN oublié ?
+              </button>
             )}
           </div>
         </form>
 
         <div className="mt-5 rounded-[12px] bg-[#F3E9DC] px-4 py-3 text-[13px] text-[#5B452F]">
-          Ne partagez jamais votre mot de passe, même avec l’équipe SUNU MEUBLE.
+          Ne partagez jamais votre code PIN, même avec l’équipe SUNU MEUBLE.
+          {' '}N’activez « Se souvenir de moi » que sur votre propre téléphone.
         </div>
       </section>
     )
   }
 
   /* ── 3. Atelier Dashboard (b7_10, b8_01, b8_02, b8_08) ─────────────────── */
-  const visiblePubsCount = pubs.filter((p) => p.visible).length
+  // Online = shown by the carpenter and approved by the SUNU MEUBLE team.
+  const isOnline = (id: string) => ['en-ligne', 'signalee'].includes(moderationOf(id))
+  const visiblePubsCount = pubs.filter((p) => p.visible && isOnline(p.id)).length
+  const pubState = (pub: { id: string; visible: boolean }) => {
+    if (!pub.visible) return { label: 'Masquée', color: 'text-[#7A6650]' }
+    const mod = moderationOf(pub.id)
+    if (mod === 'a-examiner') return { label: 'En attente de validation', color: 'text-[#A5601A]' }
+    if (mod === 'masquee') return { label: 'Masquée par l’équipe SUNU MEUBLE', color: 'text-[#B23A2B]' }
+    return { label: 'En ligne', color: 'text-[#3F7D43]' }
+  }
 
   return (
     <section className="mx-auto max-w-[1160px] px-5 pb-20 pt-10 sm:px-8">
@@ -416,15 +652,19 @@ export function CarpenterSpacePage() {
           </p>
           <nav className="space-y-1">
             {SIDEBAR_ITEMS.map((item) => {
-              const active = tab === item.id && !selectedRequest
+              const active =
+                (tab === item.id ||
+                  (item.id === 'profile' && tab === 'profile-edit')) &&
+                !selectedRequest
               return (
                 <button
                   key={item.id}
                   type="button"
                   onClick={() => {
-                    setSelectedRequest(null)
-                    setQuoteSent(false)
-                    setTab(item.id)
+                    closeRequest()
+                    setProfileSaved(false)
+                    if (item.id === 'add') startAddPub()
+                    else setTab(item.id)
                   }}
                   className={`flex w-full cursor-pointer items-center rounded-[10px] px-3 py-2.5 text-left text-[14px] transition-colors ${
                     active
@@ -441,9 +681,10 @@ export function CarpenterSpacePage() {
           <div className="mt-4 border-t border-[#EFE6D8] pt-3">
             <button
               type="button"
-              onClick={() => goToScreen('landing')}
-              className="flex w-full cursor-pointer items-center rounded-[10px] px-3 py-2 text-left text-[14px] font-medium text-[#7A6650] hover:bg-[#FBF8F3] hover:text-[#4B2F13]"
+              onClick={() => setLogoutOpen(true)}
+              className="flex w-full cursor-pointer items-center gap-2 rounded-[10px] px-3 py-2 text-left text-[14px] font-medium text-[#7A6650] hover:bg-[#FBF8F3] hover:text-[#4B2F13]"
             >
+              <LogOut className="h-4 w-4" />
               Déconnexion
             </button>
           </div>
@@ -456,10 +697,7 @@ export function CarpenterSpacePage() {
             <div>
               <button
                 type="button"
-                onClick={() => {
-                  setSelectedRequest(null)
-                  setQuoteSent(false)
-                }}
+                onClick={closeRequest}
                 className="inline-flex cursor-pointer items-center gap-1.5 text-[13.5px] font-semibold text-[#A5601A] hover:text-[#8E5013]"
               >
                 <ArrowLeft className="h-4 w-4" />
@@ -507,7 +745,7 @@ export function CarpenterSpacePage() {
                     Répondre au client
                   </h2>
 
-                  {quoteSent ? (
+                  {quoteSent && selectedRequest.action === 'Voir la demande' ? (
                     <div className="mt-4 rounded-[12px] bg-[#EAF3EA] p-4 text-[13.5px] text-[#2F6133]">
                       <p className="flex items-center gap-1.5 font-bold">
                         <CheckCircle2 className="h-4 w-4" />
@@ -550,25 +788,68 @@ export function CarpenterSpacePage() {
                       >
                         Envoyer un devis
                       </button>
-                      <button
-                        type="button"
-                        className="inline-flex h-11 w-full cursor-pointer items-center justify-center rounded-[10px] bg-[#4B2F13] text-[14px] font-semibold text-white hover:bg-[#3B240E]"
-                      >
-                        Écrire au client
-                      </button>
+                      {messageSent ? (
+                        <div className="rounded-[10px] bg-[#EAF3EA] px-3.5 py-3 text-[13.5px] font-semibold text-[#2F6133]">
+                          Message envoyé à {selectedRequest.client} par SMS.
+                        </div>
+                      ) : messageOpen ? (
+                        <div className="space-y-2">
+                          <textarea
+                            value={messageText}
+                            onChange={(e) => setMessageText(e.target.value)}
+                            rows={3}
+                            placeholder={`Votre message à ${selectedRequest.client}`}
+                            className="w-full rounded-[9px] border border-[#E6DCCB] px-3 py-2 text-[13.5px]"
+                          />
+                          <button
+                            type="button"
+                            disabled={!messageText.trim()}
+                            onClick={() => setMessageSent(true)}
+                            className="inline-flex h-11 w-full cursor-pointer items-center justify-center rounded-[10px] bg-[#4B2F13] text-[14px] font-semibold text-white hover:bg-[#3B240E] disabled:cursor-not-allowed disabled:opacity-50"
+                          >
+                            Envoyer le message
+                          </button>
+                        </div>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => setMessageOpen(true)}
+                          className="inline-flex h-11 w-full cursor-pointer items-center justify-center rounded-[10px] bg-[#4B2F13] text-[14px] font-semibold text-white hover:bg-[#3B240E]"
+                        >
+                          Écrire au client
+                        </button>
+                      )}
                     </form>
                   ) : (
                     <div className="mt-3 space-y-3">
                       <p className="text-[13.5px] text-[#6B543E]">
                         {selectedRequest.detail}
                       </p>
-                      <button
-                        type="button"
-                        onClick={() => setQuoteSent(true)}
-                        className="inline-flex h-11 w-full cursor-pointer items-center justify-center rounded-[10px] bg-[#A5601A] text-[14px] font-semibold text-white hover:bg-[#8E5013]"
-                      >
-                        Marquer prête / livrée
-                      </button>
+                      {readyMarked[selectedRequest.id] ? (
+                        <div className="rounded-[12px] bg-[#EAF3EA] p-4 text-[13.5px] text-[#2F6133]">
+                          <p className="flex items-center gap-1.5 font-bold">
+                            <CheckCircle2 className="h-4 w-4" />
+                            Commande marquée prête
+                          </p>
+                          <p className="mt-1">
+                            Le client a été prévenu par SMS pour payer le reste
+                            et organiser la livraison.
+                          </p>
+                        </div>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setReadyMarked((prev) => ({
+                              ...prev,
+                              [selectedRequest.id]: true,
+                            }))
+                          }
+                          className="inline-flex h-11 w-full cursor-pointer items-center justify-center rounded-[10px] bg-[#A5601A] text-[14px] font-semibold text-white hover:bg-[#8E5013]"
+                        >
+                          Marquer prête / livrée
+                        </button>
+                      )}
                     </div>
                   )}
                 </div>
@@ -587,7 +868,7 @@ export function CarpenterSpacePage() {
               </p>
 
               <div className="mt-7 grid grid-cols-1 gap-4 sm:grid-cols-3">
-                <div className="card-hover-zoom-subtle rounded-[18px] border border-[#E6DCCB] bg-white p-5 hover:border-[#D4C2A8]">
+                <div className="rounded-[18px] border border-[#E6DCCB] bg-white p-5">
                   <p className="text-[13px] text-[#7A6650]">Publications actives</p>
                   <p className="mt-1.5 text-[28px] font-extrabold text-[#4B2F13]">
                     {visiblePubsCount}
@@ -596,7 +877,7 @@ export function CarpenterSpacePage() {
                     Visibles dans le catalogue
                   </p>
                 </div>
-                <div className="card-hover-zoom-subtle rounded-[18px] border border-[#E6DCCB] bg-white p-5 hover:border-[#D4C2A8]">
+                <div className="rounded-[18px] border border-[#E6DCCB] bg-white p-5">
                   <p className="text-[13px] text-[#7A6650]">Argent reçu</p>
                   <p className="mt-1.5 text-[26px] font-extrabold text-[#3F7D43] tabular-nums">
                     297 000 FCFA
@@ -605,7 +886,7 @@ export function CarpenterSpacePage() {
                     Commission 10 % déduite
                   </p>
                 </div>
-                <div className="card-hover-zoom-subtle rounded-[18px] border border-[#E6DCCB] bg-white p-5 hover:border-[#D4C2A8]">
+                <div className="rounded-[18px] border border-[#E6DCCB] bg-white p-5">
                   <p className="text-[13px] text-[#7A6650]">Commandes reçues</p>
                   <p className="mt-1.5 text-[28px] font-extrabold text-[#A5601A]">
                     {RECEIVED_ORDERS.length}
@@ -637,7 +918,7 @@ export function CarpenterSpacePage() {
 
                 <button
                   type="button"
-                  onClick={() => setTab('add')}
+                  onClick={startAddPub}
                   className="inline-flex h-11 cursor-pointer items-center justify-center gap-1.5 rounded-[10px] bg-[#A5601A] px-6 text-[14px] font-semibold text-white hover:bg-[#8E5013]"
                 >
                   <Plus className="h-4 w-4" />
@@ -649,18 +930,16 @@ export function CarpenterSpacePage() {
                 {pubs.map((pub) => (
                   <div
                     key={pub.id}
-                    className={`group card-hover-zoom-subtle flex flex-col justify-between gap-4 rounded-[18px] border border-[#E6DCCB] bg-white p-4 hover:border-[#D4C2A8] sm:flex-row sm:items-center ${
+                    className={`flex flex-col justify-between gap-4 rounded-[18px] border border-[#E6DCCB] bg-white p-4 sm:flex-row sm:items-center ${
                       pub.visible ? '' : 'opacity-65'
                     }`}
                   >
                     <div className="flex items-center gap-4">
-                      <div className="h-24 w-32 shrink-0 overflow-hidden rounded-[12px] bg-[#F3E9DC]">
-                        <img
-                          src={pub.image}
-                          alt={pub.title}
-                          className="card-hover-zoom-img h-full w-full object-cover"
-                        />
-                      </div>
+                      <img
+                        src={pub.image}
+                        alt={pub.title}
+                        className="h-24 w-32 shrink-0 rounded-[12px] object-cover"
+                      />
                       <div>
                         <h2 className="font-sans text-[17px] font-bold text-[#4B2F13]">
                           {pub.title}
@@ -678,14 +957,13 @@ export function CarpenterSpacePage() {
                           )}
                         </div>
                         <p className="mt-1.5 text-[16px] font-extrabold text-[#4B2F13] tabular-nums">
-                          {formatFcfa(pub.priceFcfa)}
+                          {formatProductPrice({
+                            priceFcfa: pub.priceFcfa ?? 0,
+                            priceOnQuote: pub.priceFcfa === null,
+                          })}
                         </p>
-                        <p
-                          className={`mt-0.5 text-[12.5px] font-medium ${
-                            pub.visible ? 'text-[#3F7D43]' : 'text-[#7A6650]'
-                          }`}
-                        >
-                          ● {pub.visible ? 'En ligne' : 'Masquée'}
+                        <p className={`mt-0.5 text-[12.5px] font-medium ${pubState(pub).color}`}>
+                          ● {pubState(pub).label}
                         </p>
                       </div>
                     </div>
@@ -693,7 +971,7 @@ export function CarpenterSpacePage() {
                     <div className="flex flex-wrap gap-3 sm:flex-col sm:items-end sm:gap-2">
                       <button
                         type="button"
-                        onClick={() => setTab('add')}
+                        onClick={() => startEditPub(pub)}
                         className="inline-flex cursor-pointer items-center gap-1.5 text-[13.5px] font-semibold text-[#4B2F13] hover:text-[#A5601A]"
                       >
                         <Pencil className="h-4 w-4" />
@@ -701,7 +979,7 @@ export function CarpenterSpacePage() {
                       </button>
                       <button
                         type="button"
-                        onClick={() => toggleVisibility(pub.id)}
+                        onClick={() => toggleVisibility(pub)}
                         className="inline-flex cursor-pointer items-center gap-1.5 text-[13.5px] font-semibold text-[#4B2F13] hover:text-[#A5601A]"
                       >
                         {pub.visible ? (
@@ -740,46 +1018,106 @@ export function CarpenterSpacePage() {
                 Ma vitrine
               </p>
               <h1 className="mt-1 font-display text-[38px] font-bold text-[#4B2F13]">
-                Ajouter une réalisation
+                {editingPubId ? 'Modifier la réalisation' : 'Ajouter une réalisation'}
               </h1>
               <form
                 onSubmit={handleAddPub}
                 className="mt-6 space-y-4 rounded-[20px] border border-[#E6DCCB] bg-white p-6 sm:p-8"
               >
+                <PhotoUploader
+                  id="pub-photos"
+                  photos={newPhotos}
+                  onChange={(next) => {
+                    setNewPhotos(next)
+                    if (next.length) setPhotosError(null)
+                  }}
+                  error={photosError}
+                />
                 <div>
                   <label
-                    htmlFor="pub-title"
+                    htmlFor="pub-category"
                     className="mb-1.5 block text-[13.5px] font-semibold text-[#4B2F13]"
                   >
-                    Titre du meuble
+                    Catégorie
                   </label>
-                  <input
-                    id="pub-title"
-                    type="text"
+                  <select
+                    id="pub-category"
                     required
-                    value={newTitle}
-                    onChange={(e) => setNewTitle(e.target.value)}
-                    placeholder="Ex. Table basse en bois massif"
-                    className="h-11 w-full rounded-[10px] border border-[#E6DCCB] px-3.5 text-[14px]"
-                  />
+                    value={newCategory}
+                    onChange={(e) => setNewCategory(e.target.value as FurnitureCategory)}
+                    className="h-11 w-full rounded-[10px] border border-[#E6DCCB] bg-white px-3.5 text-[14px]"
+                  >
+                    <option value="" disabled>
+                      Choisissez une catégorie
+                    </option>
+                    {FURNITURE_CATEGORIES.map((cat) => (
+                      <option key={cat} value={cat}>
+                        {cat}
+                      </option>
+                    ))}
+                  </select>
                 </div>
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                   <div>
-                    <label
-                      htmlFor="pub-price"
+                    <p
+                      id="pub-price-mode"
                       className="mb-1.5 block text-[13.5px] font-semibold text-[#4B2F13]"
                     >
-                      Prix (FCFA)
-                    </label>
-                    <input
-                      id="pub-price"
-                      type="number"
-                      required
-                      value={newPrice}
-                      onChange={(e) => setNewPrice(e.target.value)}
-                      placeholder="185000"
-                      className="h-11 w-full rounded-[10px] border border-[#E6DCCB] px-3.5 text-[14px]"
-                    />
+                      Prix
+                    </p>
+                    <div
+                      role="radiogroup"
+                      aria-labelledby="pub-price-mode"
+                      className="grid grid-cols-2 gap-2.5"
+                    >
+                      {(
+                        [
+                          { id: 'fixe', label: 'Prix fixe' },
+                          { id: 'devis', label: 'Prix sur devis' },
+                        ] as const
+                      ).map((opt) => {
+                        const active = priceMode === opt.id
+                        return (
+                          <button
+                            key={opt.id}
+                            type="button"
+                            role="radio"
+                            aria-checked={active}
+                            onClick={() => setPriceMode(opt.id)}
+                            className={`h-11 cursor-pointer rounded-[10px] px-4 text-[13.5px] font-semibold transition-colors ${
+                              active
+                                ? 'bg-[#4B2F13] text-white'
+                                : 'border border-[#4B2F13] bg-white text-[#4B2F13] hover:bg-[#F3E9DC]'
+                            }`}
+                          >
+                            {opt.label}
+                          </button>
+                        )
+                      })}
+                    </div>
+                    {priceMode === 'fixe' && (
+                      <div className="mt-3">
+                        <label
+                          htmlFor="pub-price"
+                          className="mb-1.5 block text-[13.5px] font-semibold text-[#4B2F13]"
+                        >
+                          Prix en FCFA
+                        </label>
+                        <input
+                          id="pub-price"
+                          type="text"
+                          inputMode="numeric"
+                          required
+                          pattern="[1-9][0-9]*"
+                          title="Indiquez le prix en chiffres, sans espaces."
+                          maxLength={9}
+                          value={newPrice}
+                          onChange={(e) => setNewPrice(e.target.value.replace(/\D/g, ''))}
+                          placeholder="185000"
+                          className="h-11 w-full rounded-[10px] border border-[#E6DCCB] px-3.5 text-[14px]"
+                        />
+                      </div>
+                    )}
                   </div>
                   <div>
                     <label
@@ -804,14 +1142,16 @@ export function CarpenterSpacePage() {
 
                 {pubSaved ? (
                   <div className="rounded-[10px] bg-[#EAF3EA] px-4 py-3 text-[14px] font-semibold text-[#3F7D43]">
-                    Réalisation publiée avec succès !
+                    {editingPubId
+                      ? 'Modifications enregistrées !'
+                      : 'Réalisation envoyée ! L’équipe SUNU MEUBLE la vérifie avant sa mise en ligne.'}
                   </div>
                 ) : (
                   <button
                     type="submit"
                     className="inline-flex h-12 cursor-pointer items-center justify-center rounded-[10px] bg-[#A5601A] px-8 text-[14.5px] font-semibold text-white hover:bg-[#8E5013]"
                   >
-                    Publier gratuitement
+                    {editingPubId ? 'Enregistrer les modifications' : 'Publier gratuitement'}
                   </button>
                 )}
               </form>
@@ -833,16 +1173,14 @@ export function CarpenterSpacePage() {
                 {RECEIVED_ORDERS.map((rec) => (
                   <div
                     key={rec.id}
-                    className="group card-hover-zoom-subtle flex flex-col justify-between gap-4 rounded-[18px] border border-[#E6DCCB] bg-white p-5 hover:border-[#D4C2A8] sm:flex-row sm:items-center"
+                    className="flex flex-col justify-between gap-4 rounded-[18px] border border-[#E6DCCB] bg-white p-5 sm:flex-row sm:items-center"
                   >
                     <div className="flex items-center gap-4">
-                      <div className="h-20 w-24 shrink-0 overflow-hidden rounded-[12px] bg-[#F3E9DC]">
-                        <img
-                          src={rec.image}
-                          alt={rec.item}
-                          className="card-hover-zoom-img h-full w-full object-cover"
-                        />
-                      </div>
+                      <img
+                        src={rec.image}
+                        alt={rec.item}
+                        className="h-20 w-24 shrink-0 rounded-[12px] object-cover"
+                      />
                       <div>
                         <span
                           className={`inline-flex rounded-full px-3 py-0.5 text-[12px] font-semibold ${
@@ -865,8 +1203,8 @@ export function CarpenterSpacePage() {
                     <button
                       type="button"
                       onClick={() => {
+                        closeRequest()
                         setSelectedRequest(rec)
-                        setQuoteSent(false)
                       }}
                       className="inline-flex h-11 min-w-[175px] shrink-0 cursor-pointer items-center justify-center rounded-[10px] bg-[#A5601A] px-5 text-[14px] font-semibold text-white hover:bg-[#8E5013]"
                     >
@@ -876,75 +1214,127 @@ export function CarpenterSpacePage() {
                 ))}
               </div>
             </div>
+          ) : tab === 'profile-edit' ? (
+            <CarpenterProfileEdit
+              profile={profile}
+              defaultAvatar={artisan.avatar}
+              onCancel={() => setTab('profile')}
+              onSave={(next) => {
+                setProfile(next)
+                setProfileSaved(true)
+                setTab('profile')
+              }}
+            />
           ) : tab === 'profile' ? (
             <div>
-              <p className="text-[12px] font-bold uppercase tracking-[0.08em] text-[#A5601A]">
-                Mon atelier
-              </p>
-              <h1 className="mt-1 font-display text-[38px] font-bold text-[#4B2F13]">
-                Mon profil
-              </h1>
-              <form
-                onSubmit={(e) => {
-                  e.preventDefault()
-                  setProfileSaved(true)
-                  setTimeout(() => setProfileSaved(false), 2000)
-                }}
-                className="mt-6 space-y-4 rounded-[20px] border border-[#E6DCCB] bg-white p-6 sm:p-8"
-              >
-                <div className="flex items-center gap-4 pb-3">
+              <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+                <div>
+                  <p className="text-[12px] font-bold uppercase tracking-[0.08em] text-[#A5601A]">
+                    Mon atelier
+                  </p>
+                  <h1 className="mt-1 font-display text-[38px] font-bold text-[#4B2F13]">
+                    Mon profil
+                  </h1>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setProfileSaved(false)
+                    setTab('profile-edit')
+                  }}
+                  className="inline-flex h-11 cursor-pointer items-center justify-center gap-1.5 rounded-[10px] bg-[#A5601A] px-6 text-[14px] font-semibold text-white hover:bg-[#8E5013]"
+                >
+                  <Pencil className="h-4 w-4" />
+                  Modifier le profil
+                </button>
+              </div>
+
+              {profileSaved && (
+                <div
+                  role="status"
+                  className="mt-5 flex items-center gap-2 rounded-[12px] bg-[#EAF3EA] px-4 py-3 text-[14px] font-semibold text-[#3F7D43]"
+                >
+                  <CheckCircle2 className="h-4 w-4" />
+                  Profil mis à jour.
+                </div>
+              )}
+
+              <div className="mt-6 rounded-[20px] border border-[#E6DCCB] bg-white p-6 sm:p-8">
+                <div className="flex flex-col gap-5 border-b border-[#EFE6D8] pb-6 sm:flex-row sm:items-center">
                   <img
-                    src={artisan.avatar}
-                    alt={profileName}
-                    className="h-16 w-16 rounded-full object-cover"
+                    src={profile.avatar}
+                    alt={profile.name}
+                    className="h-24 w-24 shrink-0 rounded-full border-2 border-[#F3E9DC] object-cover"
                   />
                   <div>
-                    <p className="font-bold text-[#4B2F13]">{profileName}</p>
-                    <p className="text-[13px] text-[#3F7D43]">
-                      Atelier vérifié · ★ {artisan.rating}
+                    <p className="font-display text-[26px] font-bold text-[#4B2F13]">
+                      {profile.name}
+                    </p>
+                    <p className="text-[14px] font-semibold text-[#A5601A]">
+                      {profile.workshopName}
+                    </p>
+                    <p className="mt-1 text-[13px] text-[#3F7D43]">
+                      Atelier vérifié · ★ {artisan.rating} ·{' '}
+                      {profile.experienceYears} ans d’expérience
                     </p>
                   </div>
                 </div>
-                <div>
-                  <label className="mb-1.5 block text-[13.5px] font-semibold text-[#4B2F13]">
-                    Nom affiché
-                  </label>
-                  <input
-                    type="text"
-                    value={profileName}
-                    onChange={(e) => setProfileName(e.target.value)}
-                    className="h-11 w-full rounded-[10px] border border-[#E6DCCB] px-3.5 text-[14px]"
-                  />
-                </div>
-                <div>
-                  <label className="mb-1.5 block text-[13.5px] font-semibold text-[#4B2F13]">
-                    Quartier / Atelier
-                  </label>
-                  <input
-                    type="text"
-                    value={profileWorkshop}
-                    onChange={(e) => setProfileWorkshop(e.target.value)}
-                    className="h-11 w-full rounded-[10px] border border-[#E6DCCB] px-3.5 text-[14px]"
-                  />
-                </div>
-                <div>
-                  <label className="mb-1.5 block text-[13.5px] font-semibold text-[#4B2F13]">
-                    Téléphone
-                  </label>
-                  <input
-                    type="tel"
-                    value={profilePhone}
-                    onChange={(e) => setProfilePhone(e.target.value)}
-                    className="h-11 w-full rounded-[10px] border border-[#E6DCCB] px-3.5 text-[14px]"
-                  />
-                </div>
-                <button
-                  type="submit"
-                  className="inline-flex h-11 cursor-pointer items-center justify-center rounded-[10px] bg-[#A5601A] px-7 text-[14px] font-semibold text-white hover:bg-[#8E5013]"
-                >
-                  {profileSaved ? 'Profil enregistré ✓' : 'Enregistrer'}
-                </button>
-              </form>
+
+                <dl className="mt-6 grid grid-cols-1 gap-5 text-[14px] sm:grid-cols-2">
+                  <div>
+                    <dt className="text-[12.5px] font-semibold uppercase tracking-[0.06em] text-[#7A6650]">
+                      Spécialité
+                    </dt>
+                    <dd className="mt-1 text-[#4B2F13]">{profile.specialty}</dd>
+                  </div>
+                  <div>
+                    <dt className="text-[12.5px] font-semibold uppercase tracking-[0.06em] text-[#7A6650]">
+                      Atelier
+                    </dt>
+                    <dd className="mt-1 flex items-start gap-1.5 text-[#4B2F13]">
+                      <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-[#A5601A]" />
+                      {profile.address
+                        ? `${profile.address}, ${profile.neighborhood}`
+                        : profile.neighborhood}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="text-[12.5px] font-semibold uppercase tracking-[0.06em] text-[#7A6650]">
+                      Téléphone
+                    </dt>
+                    <dd className="mt-1 flex items-center gap-1.5 text-[#4B2F13]">
+                      <Phone className="h-4 w-4 text-[#A5601A]" />
+                      {profile.phone}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="text-[12.5px] font-semibold uppercase tracking-[0.06em] text-[#7A6650]">
+                      WhatsApp
+                    </dt>
+                    <dd className="mt-1 flex items-center gap-1.5 text-[#4B2F13]">
+                      <MessageCircle className="h-4 w-4 text-[#A5601A]" />
+                      {profile.whatsapp || 'Non renseigné'}
+                    </dd>
+                  </div>
+                  <div className="sm:col-span-2">
+                    <dt className="text-[12.5px] font-semibold uppercase tracking-[0.06em] text-[#7A6650]">
+                      E-mail
+                    </dt>
+                    <dd className="mt-1 flex items-center gap-1.5 text-[#4B2F13]">
+                      <Mail className="h-4 w-4 text-[#A5601A]" />
+                      {profile.email || 'Non renseigné'}
+                    </dd>
+                  </div>
+                  <div className="sm:col-span-2">
+                    <dt className="text-[12.5px] font-semibold uppercase tracking-[0.06em] text-[#7A6650]">
+                      Présentation
+                    </dt>
+                    <dd className="mt-1 leading-relaxed text-[#5E4A36]">
+                      {profile.bio || 'Aucune présentation pour le moment.'}
+                    </dd>
+                  </div>
+                </dl>
+              </div>
             </div>
           ) : (
             /* Mes ventes et revenus (b8_08) */
@@ -962,7 +1352,7 @@ export function CarpenterSpacePage() {
 
               {/* 3 KPI cards */}
               <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-3">
-                <div className="card-hover-zoom-subtle rounded-[18px] border border-[#E6DCCB] bg-white p-5 hover:border-[#D4C2A8]">
+                <div className="rounded-[18px] border border-[#E6DCCB] bg-white p-5">
                   <p className="text-[13px] text-[#7A6650]">Ventes ce mois-ci</p>
                   <p className="mt-1.5 text-[30px] font-extrabold text-[#4B2F13]">
                     3
@@ -971,7 +1361,7 @@ export function CarpenterSpacePage() {
                     2 livrées · 1 en fabrication
                   </p>
                 </div>
-                <div className="card-hover-zoom-subtle rounded-[18px] border border-[#E6DCCB] bg-white p-5 hover:border-[#D4C2A8]">
+                <div className="rounded-[18px] border border-[#E6DCCB] bg-white p-5">
                   <p className="text-[13px] text-[#7A6650]">Argent reçu</p>
                   <p className="mt-1.5 text-[26px] font-extrabold text-[#3F7D43] tabular-nums">
                     297 000 FCFA
@@ -980,7 +1370,7 @@ export function CarpenterSpacePage() {
                     Commission de 10 % déjà déduite
                   </p>
                 </div>
-                <div className="card-hover-zoom-subtle rounded-[18px] border border-[#E6DCCB] bg-white p-5 hover:border-[#D4C2A8]">
+                <div className="rounded-[18px] border border-[#E6DCCB] bg-white p-5">
                   <p className="text-[13px] text-[#7A6650]">En attente</p>
                   <p className="mt-1.5 text-[26px] font-extrabold text-[#A5601A] tabular-nums">
                     216 000 FCFA
@@ -1050,6 +1440,53 @@ export function CarpenterSpacePage() {
           )}
         </div>
       </div>
+
+      {logoutOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#2C1A09]/50 p-4 backdrop-blur-[2px]"
+          onClick={() => setLogoutOpen(false)}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="logout-title"
+            aria-describedby="logout-desc"
+            className="w-full max-w-[420px] rounded-[20px] border border-[#E6DCCB] bg-white p-6 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <span className="flex h-11 w-11 items-center justify-center rounded-full bg-[#F6E7D1] text-[#A5601A]">
+              <LogOut className="h-5 w-5" />
+            </span>
+            <h2
+              id="logout-title"
+              className="mt-4 font-display text-[24px] font-bold text-[#4B2F13]"
+            >
+              Se déconnecter ?
+            </h2>
+            <p id="logout-desc" className="mt-2 text-[14px] leading-relaxed text-[#6B543E]">
+              Vous devrez saisir à nouveau votre numéro et votre code PIN
+              pour accéder à votre atelier.
+            </p>
+            <div className="mt-6 flex flex-col-reverse gap-3 sm:flex-row">
+              <button
+                ref={logoutCancelRef}
+                type="button"
+                onClick={() => setLogoutOpen(false)}
+                className="inline-flex h-11 flex-1 cursor-pointer items-center justify-center rounded-[10px] border border-[#4B2F13] bg-white text-[14px] font-semibold text-[#4B2F13] hover:bg-[#F3E9DC]"
+              >
+                Annuler
+              </button>
+              <button
+                type="button"
+                onClick={handleLogout}
+                className="inline-flex h-11 flex-1 cursor-pointer items-center justify-center rounded-[10px] bg-[#9B2C24] text-[14px] font-semibold text-white hover:bg-[#7A201A]"
+              >
+                Se déconnecter
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </section>
   )
 }

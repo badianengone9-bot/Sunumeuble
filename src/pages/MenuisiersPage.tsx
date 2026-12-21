@@ -1,13 +1,31 @@
 import { useState } from 'react'
-import { Link } from 'react-router-dom'
-import { ChevronRight, MapPin, Phone, ShieldCheck, Star } from 'lucide-react'
-import { ARTISANS, PRODUCTS } from '../data/catalog'
+import { Link, useParams } from 'react-router-dom'
+import {
+  ArrowRight,
+  ChevronRight,
+  MapPin,
+  Phone,
+  ShieldCheck,
+  Star,
+} from 'lucide-react'
+import { useArtisans, useCatalog, usePublications } from '../context/PublicationsContext'
+import { ArtisanReviews } from '../components/ArtisanReviews'
 import { ProductCard } from '../components/ProductCard'
 import { ProductDetailModal } from '../components/ProductDetailModal'
 import type { Product } from '../types'
+import { NotFoundPage } from './NotFoundPage'
 
 export function MenuisiersPage() {
+  const { artisanId } = useParams()
+  const products = useCatalog()
+  const allArtisans = useArtisans()
+  const { reviews } = usePublications()
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null)
+
+  // /menuisiers/:artisanId shows a single workshop profile.
+  const profile = artisanId ? allArtisans.find((a) => a.id === artisanId) : undefined
+  if (artisanId && !profile) return <NotFoundPage />
+  const artisans = profile ? [profile] : allArtisans
 
   return (
     <>
@@ -21,22 +39,36 @@ export function MenuisiersPage() {
               Accueil
             </Link>
             <ChevronRight className="h-3.5 w-3.5" />
-            <span className="font-medium text-[#4B2F13]">Menuisiers</span>
+            {profile ? (
+              <>
+                <Link
+                  to="/menuisiers"
+                  className="transition-colors hover:text-[#A5601A]"
+                >
+                  Menuisiers
+                </Link>
+                <ChevronRight className="h-3.5 w-3.5" />
+                <span className="font-medium text-[#4B2F13]">{profile.name}</span>
+              </>
+            ) : (
+              <span className="font-medium text-[#4B2F13]">Menuisiers</span>
+            )}
           </nav>
 
           <h1 className="mt-3 font-display text-[40px] font-bold leading-tight text-[#4B2F13] sm:text-[48px]">
-            Nos menuisiers vérifiés
+            {profile ? profile.name : 'Nos menuisiers vérifiés'}
           </h1>
           <p className="mt-2.5 max-w-[600px] text-[15.5px] text-[#6B543E]">
-            Des ateliers sélectionnés à Dakar, Pikine et Rufisque pour leur
-            savoir-faire et la qualité de leurs finitions.
+            {profile
+              ? `${profile.specialty} · ${profile.workshop}`
+              : 'Des ateliers sélectionnés à Dakar, Pikine et Rufisque pour leur savoir-faire et la qualité de leurs finitions.'}
           </p>
         </div>
       </section>
 
       <section className="mx-auto max-w-[1160px] space-y-12 px-5 pb-20 pt-12 sm:px-8">
-        {ARTISANS.map((artisan) => {
-          const artisanProducts = PRODUCTS.filter(
+        {artisans.map((artisan) => {
+          const artisanProducts = products.filter(
             (p) => p.artisanId === artisan.id,
           )
           return (
@@ -54,7 +86,16 @@ export function MenuisiersPage() {
                   <div>
                     <div className="flex flex-wrap items-center gap-2.5">
                       <h2 className="font-display text-[28px] font-bold text-[#4B2F13]">
-                        {artisan.name}
+                        {profile ? (
+                          artisan.name
+                        ) : (
+                          <Link
+                            to={`/menuisiers/${artisan.id}`}
+                            className="transition-colors hover:text-[#A5601A]"
+                          >
+                            {artisan.name}
+                          </Link>
+                        )}
                       </h2>
                       {artisan.verified && (
                         <span className="inline-flex items-center gap-1 rounded-full bg-[#F6E7D1] px-3 py-1 text-[12px] font-semibold text-[#3F7D43]">
@@ -84,16 +125,28 @@ export function MenuisiersPage() {
                   </div>
                 </div>
 
-                <div className="flex shrink-0 items-center gap-3">
+                <div className="flex shrink-0 flex-col items-stretch gap-3 sm:items-end">
                   <div className="rounded-[14px] bg-[#FBF8F3] px-4 py-2.5 text-center border border-[#E6DCCB]">
                     <p className="flex items-center justify-center gap-1 text-[18px] font-bold text-[#4B2F13]">
                       <Star className="h-4 w-4 fill-[#C9822A] text-[#C9822A]" />
-                      {artisan.rating}
+                      {artisan.reviewCount > 0 ? artisan.rating : 'Nouveau'}
                     </p>
                     <p className="text-[12px] text-[#7A6650]">
+                      {artisan.reviewCount > 0 && `${artisan.reviewCount} avis · `}
                       {artisan.experienceYears} ans d’exp.
                     </p>
                   </div>
+                  <Link
+                    to={
+                      profile
+                        ? `/demande-sur-mesure?artisan=${artisan.id}`
+                        : `/menuisiers/${artisan.id}`
+                    }
+                    className="inline-flex h-10 items-center justify-center gap-1.5 rounded-[10px] bg-[#A5601A] px-4 text-[13.5px] font-semibold text-white hover:bg-[#8E5013]"
+                  >
+                    {profile ? 'Demander un devis' : 'Voir le profil'}
+                    <ArrowRight className="h-3.5 w-3.5" />
+                  </Link>
                 </div>
               </div>
 
@@ -111,6 +164,13 @@ export function MenuisiersPage() {
                   ))}
                 </div>
               </div>
+
+              {profile && (
+                <ArtisanReviews
+                  artisan={artisan}
+                  reviews={reviews.filter((r) => r.artisanId === artisan.id)}
+                />
+              )}
             </div>
           )
         })}
