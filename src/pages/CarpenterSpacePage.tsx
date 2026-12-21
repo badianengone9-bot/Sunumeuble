@@ -33,6 +33,15 @@ import {
   CarpenterProfileEdit,
   type CarpenterProfile,
 } from '../components/CarpenterProfileEdit'
+import {
+  DEMO_PHONE,
+  PASSWORD_MIN_LENGTH,
+  checkLogin,
+  getAccount,
+  initialsAvatar,
+  registerAccount,
+  saveProfile,
+} from '../lib/carpenterAccounts'
 
 type ScreenMode = 'landing' | 'login' | 'register' | 'forgot' | 'dashboard'
 type DashboardTab =
@@ -107,7 +116,6 @@ const SIDEBAR_ITEMS: { id: DashboardTab; label: string }[] = [
 const AUTH_KEY = 'sunu-meuble:carpenter-session'
 /** "Se souvenir de moi": keeps the session and the phone number across visits. */
 const REMEMBER_KEY = 'sunu-meuble:carpenter-remember'
-const PIN_LENGTH = 4
 
 /** The URL decides the screen; the dashboard is only reachable once signed in. */
 function resolveScreen(mode: string | null, loggedIn: boolean): ScreenMode {
@@ -124,14 +132,16 @@ function parseTab(value: string | null): DashboardTab {
     : 'overview'
 }
 
-function readSession(): boolean {
+/** The phone number of the signed-in carpenter, or null. */
+function readSession(): string | null {
   try {
-    return (
-      window.sessionStorage.getItem(AUTH_KEY) === '1' ||
-      window.localStorage.getItem(AUTH_KEY) === '1'
-    )
+    const value =
+      window.sessionStorage.getItem(AUTH_KEY) ?? window.localStorage.getItem(AUTH_KEY)
+    if (!value) return null
+    // Older sessions only stored '1': they belong to the demo account.
+    return value === '1' ? DEMO_PHONE : value
   } catch {
-    return false
+    return null
   }
 }
 
@@ -147,7 +157,8 @@ export function CarpenterSpacePage() {
   const [searchParams, setSearchParams] = useSearchParams()
   const artisan = ARTISANS[0]
 
-  const [loggedIn, setLoggedIn] = useState(readSession)
+  const [sessionPhone, setSessionPhone] = useState(readSession)
+  const loggedIn = sessionPhone !== null
   const screen = resolveScreen(searchParams.get('mode'), loggedIn)
   const tab = parseTab(searchParams.get('tab'))
   const [selectedRequest, setSelectedRequest] = useState<ReceivedItem | null>(
@@ -174,7 +185,12 @@ export function CarpenterSpacePage() {
   const [messageSent, setMessageSent] = useState(false)
   const [resetSent, setResetSent] = useState(false)
   const [authPhone, setAuthPhone] = useState(readRememberedPhone)
-  const [authPin, setAuthPin] = useState('')
+  const [regName, setRegName] = useState('')
+  const [authPassword, setAuthPassword] = useState('')
+  const [authConfirm, setAuthConfirm] = useState('')
+  const [showPassword, setShowPassword] = useState(false)
+  const [authError, setAuthError] = useState<string | null>(null)
+  const [authBusy, setAuthBusy] = useState(false)
   const [rememberMe, setRememberMe] = useState(() => readRememberedPhone() !== '')
   const [forgotPhone, setForgotPhone] = useState('')
   const [logoutOpen, setLogoutOpen] = useState(false)
@@ -191,24 +207,20 @@ export function CarpenterSpacePage() {
     return () => window.removeEventListener('keydown', onKey)
   }, [logoutOpen])
 
-  const [profile, setProfile] = useState<CarpenterProfile>(() => ({
-    avatar: artisan.avatar,
-    name: artisan.name,
-    workshopName: `Atelier ${artisan.name.split(' ').slice(-1)[0]}`,
-    specialty: artisan.specialty,
-    neighborhood: `${artisan.shortLocation}, ${artisan.city}`,
-    address: '',
-    phone: artisan.phone,
-    whatsapp: artisan.phone,
-    email: '',
-    experienceYears: artisan.experienceYears,
-    bio: artisan.bio,
-  }))
+  // The profile of the signed-in account (its name shows on the dashboard).
+  const [profile, setProfile] = useState<CarpenterProfile>(
+    () => getAccount(sessionPhone ?? DEMO_PHONE)!.profile,
+  )
   const [profileSaved, setProfileSaved] = useState(false)
   const profileName = profile.name
+  const isDemoAccount = sessionPhone === DEMO_PHONE
   const profileWorkshop = profile.neighborhood
 
   function goToScreen(next: Exclude<ScreenMode, 'dashboard'>) {
+    setAuthError(null)
+    setAuthPassword('')
+    setAuthConfirm('')
+    setShowPassword(false)
     setSearchParams(next === 'landing' ? {} : { mode: next })
     window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior })
   }
@@ -219,23 +231,43 @@ export function CarpenterSpacePage() {
     window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior })
   }
 
-  function handleAuthSubmit(e: React.FormEvent) {
+  async function handleAuthSubmit(e: React.FormEvent) {
     e.preventDefault()
+    if (authBusy) return
+    const isRegister = screen === 'register'
+    if (isRegister && authPassword !== authConfirm) {
+      setAuthError('Les deux mots de passe ne sont pas identiques.')
+      return
+    }
+    setAuthError(null)
+    setAuthBusy(true)
+    const result = isRegister
+      ? await registerAccount(regName, authPhone, authPassword)
+      : await checkLogin(authPhone, authPassword)
+    setAuthBusy(false)
+    if (!result.ok) {
+      setAuthError(result.error)
+      return
+    }
     const remember = screen === 'login' && rememberMe
     try {
       if (remember) {
         // Stays signed in after the browser is closed, and pre-fills the number.
-        window.localStorage.setItem(AUTH_KEY, '1')
+        window.localStorage.setItem(AUTH_KEY, authPhone)
         window.localStorage.setItem(REMEMBER_KEY, authPhone)
       } else {
-        window.sessionStorage.setItem(AUTH_KEY, '1')
+        window.sessionStorage.setItem(AUTH_KEY, authPhone)
         if (screen === 'login') window.localStorage.removeItem(REMEMBER_KEY)
       }
     } catch {
       // Storage unavailable: stay signed in for this page only.
     }
-    setAuthPin('')
-    setLoggedIn(true)
+    setProfile(result.account.profile)
+    setAuthPassword('')
+    setAuthConfirm('')
+    setRegName('')
+    setShowPassword(false)
+    setSessionPhone(authPhone)
     setSearchParams({ mode: 'dashboard', tab: 'overview' }, { replace: true })
   }
 
@@ -247,7 +279,7 @@ export function CarpenterSpacePage() {
     } catch {
       // ignore
     }
-    setLoggedIn(false)
+    setSessionPhone(null)
     setLogoutOpen(false)
     closeRequest()
     // replace: the back button must not reopen the dashboard after logging out.
@@ -395,7 +427,7 @@ export function CarpenterSpacePage() {
     )
   }
 
-  /* ── 2a. Code PIN oublié ──────────────────────────────────────────── */
+  /* ── 2a. Mot de passe oublié ──────────────────────────────────────────── */
   if (screen === 'forgot') {
     return (
       <section className="mx-auto max-w-[540px] px-5 pb-24 pt-10 sm:px-8">
@@ -412,11 +444,11 @@ export function CarpenterSpacePage() {
           Accès à votre atelier
         </p>
         <h1 className="mt-1.5 font-display text-[38px] font-bold leading-tight text-[#4B2F13]">
-          Code PIN oublié
+          Mot de passe oublié
         </h1>
         <p className="mt-2 text-[15px] text-[#6B543E]">
           Entrez votre numéro : nous vous envoyons un code par SMS pour
-          choisir un nouveau code PIN.
+          choisir un nouveau mot de passe.
         </p>
 
         {resetSent ? (
@@ -426,7 +458,7 @@ export function CarpenterSpacePage() {
               Code envoyé par SMS
             </p>
             <p className="mt-2 text-[14px] text-[#6B543E]">
-              Suivez le lien reçu pour choisir un nouveau code PIN, puis
+              Suivez le lien reçu pour choisir un nouveau mot de passe, puis
               reconnectez-vous.
             </p>
             <button
@@ -493,7 +525,7 @@ export function CarpenterSpacePage() {
         </h1>
         <p className="mt-2 text-[15px] text-[#6B543E]">
           {isLogin
-            ? 'Entrez votre numéro de téléphone et votre code PIN.'
+            ? 'Entrez votre numéro de téléphone et votre mot de passe.'
             : 'Rejoignez SUNU MEUBLE gratuitement et commencez à vendre.'}
         </p>
 
@@ -514,22 +546,10 @@ export function CarpenterSpacePage() {
                   id="reg-name"
                   type="text"
                   required
+                  autoComplete="name"
+                  value={regName}
+                  onChange={(e) => setRegName(e.target.value)}
                   placeholder="Ex. Cheikh Ibra Seye"
-                  className="h-11 w-full rounded-[10px] border border-[#E6DCCB] px-3.5 text-[14px] focus:border-[#A5601A] focus:outline-none"
-                />
-              </div>
-              <div>
-                <label
-                  htmlFor="reg-atelier"
-                  className="mb-1.5 block text-[13.5px] font-semibold text-[#4B2F13]"
-                >
-                  Quartier de l’atelier
-                </label>
-                <input
-                  id="reg-atelier"
-                  type="text"
-                  required
-                  placeholder="Ex. Parc de Lambaye, Dakar"
                   className="h-11 w-full rounded-[10px] border border-[#E6DCCB] px-3.5 text-[14px] focus:border-[#A5601A] focus:outline-none"
                 />
               </div>
@@ -556,27 +576,88 @@ export function CarpenterSpacePage() {
               htmlFor="auth-pass"
               className="mb-1.5 block text-[13.5px] font-semibold text-[#4B2F13]"
             >
-              {isLogin ? 'Code PIN' : 'Choisissez un code PIN'}{' '}
-              <span className="font-normal text-[#7A6650]">(4 chiffres)</span>
+              Mot de passe
             </label>
-            <input
-              id="auth-pass"
-              type="password"
-              inputMode="numeric"
-              autoComplete={isLogin ? 'current-password' : 'new-password'}
-              required
-              maxLength={PIN_LENGTH}
-              minLength={PIN_LENGTH}
-              pattern={`\\d{${PIN_LENGTH}}`}
-              title="Le code PIN contient exactement 4 chiffres"
-              value={authPin}
-              onChange={(e) =>
-                setAuthPin(e.target.value.replace(/\D/g, '').slice(0, PIN_LENGTH))
-              }
-              placeholder="••••"
-              className="h-11 w-full rounded-[10px] border border-[#E6DCCB] px-3.5 text-[18px] tracking-[0.5em] focus:border-[#A5601A] focus:outline-none"
-            />
+            <div className="flex h-11 w-full overflow-hidden rounded-[10px] border border-[#E6DCCB] bg-white focus-within:border-[#A5601A]">
+              <input
+                id="auth-pass"
+                type={showPassword ? 'text' : 'password'}
+                autoComplete={isLogin ? 'current-password' : 'new-password'}
+                required
+                minLength={isLogin ? undefined : PASSWORD_MIN_LENGTH}
+                value={authPassword}
+                onChange={(e) => {
+                  setAuthPassword(e.target.value)
+                  setAuthError(null)
+                }}
+                placeholder={isLogin ? 'Votre mot de passe' : `Au moins ${PASSWORD_MIN_LENGTH} caractères`}
+                className="min-w-0 flex-1 px-3.5 text-[14px] text-[#4B2F13] focus:outline-none"
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword((v) => !v)}
+                aria-label={showPassword ? 'Masquer le mot de passe' : 'Afficher le mot de passe'}
+                aria-pressed={showPassword}
+                className="flex w-11 shrink-0 cursor-pointer items-center justify-center text-[#7A6650] hover:text-[#4B2F13]"
+              >
+                {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+              </button>
+            </div>
+            {!isLogin && (
+              <p className="mt-1.5 text-[12.5px] text-[#7A6650]">
+                Au moins {PASSWORD_MIN_LENGTH} caractères.
+              </p>
+            )}
           </div>
+
+          {!isLogin && (
+            <div>
+              <label
+                htmlFor="auth-pass-confirm"
+                className="mb-1.5 block text-[13.5px] font-semibold text-[#4B2F13]"
+              >
+                Confirmer le mot de passe
+              </label>
+              <input
+                id="auth-pass-confirm"
+                type={showPassword ? 'text' : 'password'}
+                autoComplete="new-password"
+                required
+                value={authConfirm}
+                onChange={(e) => {
+                  setAuthConfirm(e.target.value)
+                  setAuthError(null)
+                }}
+                placeholder="Saisissez-le à nouveau"
+                aria-invalid={authConfirm !== '' && authConfirm !== authPassword}
+                className={`h-11 w-full rounded-[10px] border px-3.5 text-[14px] text-[#4B2F13] focus:outline-none ${
+                  authConfirm !== '' && authConfirm !== authPassword
+                    ? 'border-[#B23A2B] focus:border-[#B23A2B]'
+                    : 'border-[#E6DCCB] focus:border-[#A5601A]'
+                }`}
+              />
+              {authConfirm !== '' && (
+                <p
+                  className={`mt-1.5 text-[12.5px] font-semibold ${
+                    authConfirm === authPassword ? 'text-[#3F7D43]' : 'text-[#B23A2B]'
+                  }`}
+                >
+                  {authConfirm === authPassword
+                    ? '✓ Les mots de passe correspondent.'
+                    : 'Les mots de passe ne correspondent pas.'}
+                </p>
+              )}
+            </div>
+          )}
+
+          {authError && (
+            <p
+              role="alert"
+              className="rounded-[10px] bg-[#FBEDEB] px-3.5 py-2.5 text-[13.5px] font-semibold text-[#9B2C24]"
+            >
+              {authError}
+            </p>
+          )}
 
           {isLogin && (
             <label className="flex cursor-pointer items-center gap-2.5 text-[14px] text-[#4B2F13] select-none">
@@ -592,7 +673,8 @@ export function CarpenterSpacePage() {
 
           <button
             type="submit"
-            className="mt-2 inline-flex h-12 w-full cursor-pointer items-center justify-center rounded-[10px] bg-[#A5601A] text-[15px] font-semibold text-white hover:bg-[#8E5013]"
+            disabled={authBusy}
+            className="mt-2 inline-flex h-12 w-full cursor-pointer items-center justify-center rounded-[10px] bg-[#A5601A] text-[15px] font-semibold text-white hover:bg-[#8E5013] disabled:cursor-wait disabled:opacity-70"
           >
             {isLogin ? 'Se connecter' : 'Ouvrir mon espace atelier'}
           </button>
@@ -616,14 +698,14 @@ export function CarpenterSpacePage() {
                 }}
                 className="cursor-pointer hover:underline"
               >
-                Code PIN oublié ?
+                Mot de passe oublié ?
               </button>
             )}
           </div>
         </form>
 
         <div className="mt-5 rounded-[12px] bg-[#F3E9DC] px-4 py-3 text-[13px] text-[#5B452F]">
-          Ne partagez jamais votre code PIN, même avec l’équipe SUNU MEUBLE.
+          Ne partagez jamais votre mot de passe, même avec l’équipe SUNU MEUBLE.
           {' '}N’activez « Se souvenir de moi » que sur votre propre téléphone.
         </div>
       </section>
@@ -864,7 +946,9 @@ export function CarpenterSpacePage() {
                 Bonjour, {profileName.split(' ')[0]}
               </h1>
               <p className="mt-1.5 text-[15px] text-[#6B543E]">
-                Résumé de votre atelier {profileWorkshop}.
+                {profileWorkshop
+                  ? `Résumé de votre atelier ${profileWorkshop}.`
+                  : `Bienvenue dans votre espace atelier, ${profile.workshopName}.`}
               </p>
 
               <div className="mt-7 grid grid-cols-1 gap-4 sm:grid-cols-3">
@@ -1217,10 +1301,11 @@ export function CarpenterSpacePage() {
           ) : tab === 'profile-edit' ? (
             <CarpenterProfileEdit
               profile={profile}
-              defaultAvatar={artisan.avatar}
+              defaultAvatar={isDemoAccount ? artisan.avatar : initialsAvatar(profile.name)}
               onCancel={() => setTab('profile')}
               onSave={(next) => {
                 setProfile(next)
+                if (sessionPhone) saveProfile(sessionPhone, next)
                 setProfileSaved(true)
                 setTab('profile')
               }}
@@ -1274,7 +1359,7 @@ export function CarpenterSpacePage() {
                       {profile.workshopName}
                     </p>
                     <p className="mt-1 text-[13px] text-[#3F7D43]">
-                      Atelier vérifié · ★ {artisan.rating} ·{' '}
+                      {isDemoAccount ? `Atelier vérifié · ★ ${artisan.rating}` : 'Nouvel atelier'} ·{' '}
                       {profile.experienceYears} ans d’expérience
                     </p>
                   </div>
@@ -1285,7 +1370,7 @@ export function CarpenterSpacePage() {
                     <dt className="text-[12.5px] font-semibold uppercase tracking-[0.06em] text-[#7A6650]">
                       Spécialité
                     </dt>
-                    <dd className="mt-1 text-[#4B2F13]">{profile.specialty}</dd>
+                    <dd className="mt-1 text-[#4B2F13]">{profile.specialty || 'Non renseignée'}</dd>
                   </div>
                   <div>
                     <dt className="text-[12.5px] font-semibold uppercase tracking-[0.06em] text-[#7A6650]">
@@ -1293,9 +1378,8 @@ export function CarpenterSpacePage() {
                     </dt>
                     <dd className="mt-1 flex items-start gap-1.5 text-[#4B2F13]">
                       <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-[#A5601A]" />
-                      {profile.address
-                        ? `${profile.address}, ${profile.neighborhood}`
-                        : profile.neighborhood}
+                      {[profile.address, profile.neighborhood].filter(Boolean).join(', ') ||
+                        'Non renseigné'}
                     </dd>
                   </div>
                   <div>
@@ -1464,7 +1548,7 @@ export function CarpenterSpacePage() {
               Se déconnecter ?
             </h2>
             <p id="logout-desc" className="mt-2 text-[14px] leading-relaxed text-[#6B543E]">
-              Vous devrez saisir à nouveau votre numéro et votre code PIN
+              Vous devrez saisir à nouveau votre numéro et votre mot de passe
               pour accéder à votre atelier.
             </p>
             <div className="mt-6 flex flex-col-reverse gap-3 sm:flex-row">
