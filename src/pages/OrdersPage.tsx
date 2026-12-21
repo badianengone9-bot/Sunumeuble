@@ -137,6 +137,11 @@ export function OrdersPage() {
             actionLabel = 'Laisser un avis'
             actionPrimary = true
           }
+          // Review published: back to the catalogue (button and whole card).
+          if (reviewPublished) {
+            actionTo = '/realisations'
+            actionLabel = 'Retour au catalogue'
+          }
           const actionClass = `inline-flex h-11 min-w-[162px] shrink-0 cursor-pointer items-center justify-center rounded-[10px] px-6 text-[14px] font-semibold transition-colors ${
             actionPrimary
               ? 'bg-[#A5601A] text-white hover:bg-[#8E5013]'
@@ -152,13 +157,11 @@ export function OrdersPage() {
                   : 'border-[#E6DCCB] hover:border-[#C9822A] hover:ring-1 hover:ring-[#C9822A] focus-within:border-[#C9822A] focus-within:ring-1 focus-within:ring-[#C9822A]'
               }`}
             >
-              {/* The whole card leads where its button does. With a button, the
-                  button is the keyboard stop; otherwise this link is. */}
+              {/* The whole card leads where its button does; the button is the keyboard stop. */}
               <Link
                 to={actionTo}
-                aria-label={reviewPublished ? `Voir le suivi : ${order.title}` : undefined}
-                aria-hidden={reviewPublished ? undefined : true}
-                tabIndex={reviewPublished ? undefined : -1}
+                aria-hidden
+                tabIndex={-1}
                 className="absolute inset-0 rounded-[18px] focus:outline-none"
               />
               <div className="flex items-center gap-4">
@@ -181,6 +184,11 @@ export function OrdersPage() {
                     >
                       {pill.label}
                     </span>
+                    {reviewPublished && (
+                      <span className="inline-flex items-center rounded-full bg-[#E8F0E4] px-3 py-0.5 text-[12px] font-semibold text-[#4F7A45]">
+                        ✓ Avis publié
+                      </span>
+                    )}
                     {order.isNew && (
                       <span className="inline-flex items-center rounded-full bg-[#9B2C24] px-2.5 py-0.5 text-[11px] font-bold text-white">
                         Nouveau
@@ -197,16 +205,9 @@ export function OrdersPage() {
                 </div>
               </div>
 
-              {reviewPublished ? (
-                // Review already published: a label instead of a button.
-                <span className="relative inline-flex h-11 min-w-[162px] shrink-0 items-center justify-center rounded-[10px] bg-[#EEF4EC] px-6 text-[14px] font-semibold text-[#4F7A45]">
-                  ✓ Avis publié
-                </span>
-              ) : (
-                <Link to={actionTo} className={`relative ${actionClass}`}>
-                  {actionLabel}
-                </Link>
-              )}
+              <Link to={actionTo} className={`relative ${actionClass}`}>
+                {actionLabel}
+              </Link>
             </article>
           )
         })}
