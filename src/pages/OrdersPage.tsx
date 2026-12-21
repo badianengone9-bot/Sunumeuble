@@ -94,11 +94,25 @@ export function OrdersPage() {
         Retrouvez ici vos achats, vos demandes sur mesure et les devis reçus.
       </p>
 
+      {orders.length === 0 ? (
+        <div className="mt-8 rounded-[18px] border border-[#E6DCCB] bg-white px-6 py-12 text-center">
+          <p className="text-[16px] font-semibold text-[#4B2F13]">
+            Vous n’avez pas encore de commande.
+          </p>
+          <Link
+            to="/realisations"
+            className="mt-5 inline-flex h-11 min-w-[162px] cursor-pointer items-center justify-center rounded-[10px] bg-[#A5601A] px-6 text-[14px] font-semibold text-white transition-colors hover:bg-[#8E5013]"
+          >
+            Voir les réalisations
+          </Link>
+        </div>
+      ) : (
       <div className="mt-8 space-y-4">
         {orders.map((order) => {
           const pill = getStatusPill(order)
-          const isHighlighted =
-            order.status === 'devis-recu' || order.isNew === true
+          // Only the "Nouveau" card keeps the ochre border; the others get it on hover or focus.
+          const isHighlighted = order.isNew === true
+          const reviewPublished = order.status === 'livree' && !!order.review
 
           let actionTo = `/mes-commandes/${order.id}`
           let actionLabel = 'Suivre'
@@ -132,12 +146,21 @@ export function OrdersPage() {
           return (
             <article
               key={order.id}
-              className={`flex flex-col gap-5 rounded-[18px] border bg-white p-5 sm:flex-row sm:items-center sm:justify-between ${
+              className={`relative flex flex-col gap-5 rounded-[18px] border bg-white p-5 transition-colors sm:flex-row sm:items-center sm:justify-between ${
                 isHighlighted
-                  ? 'border-[#C9822A] ring-1 ring-[#C9822A]/25'
-                  : 'border-[#E6DCCB]'
+                  ? 'border-[#C9822A] ring-1 ring-[#C9822A]'
+                  : 'border-[#E6DCCB] hover:border-[#C9822A] hover:ring-1 hover:ring-[#C9822A] focus-within:border-[#C9822A] focus-within:ring-1 focus-within:ring-[#C9822A]'
               }`}
             >
+              {/* The whole card leads where its button does. With a button, the
+                  button is the keyboard stop; otherwise this link is. */}
+              <Link
+                to={actionTo}
+                aria-label={reviewPublished ? `Voir le suivi : ${order.title}` : undefined}
+                aria-hidden={reviewPublished ? undefined : true}
+                tabIndex={reviewPublished ? undefined : -1}
+                className="absolute inset-0 rounded-[18px] focus:outline-none"
+              />
               <div className="flex items-center gap-4">
                 {order.image ? (
                   <img
@@ -174,13 +197,13 @@ export function OrdersPage() {
                 </div>
               </div>
 
-              {order.status === 'livree' && order.review ? (
+              {reviewPublished ? (
                 // Review already published: a label instead of a button.
-                <span className="inline-flex h-11 min-w-[162px] shrink-0 items-center justify-center rounded-[10px] bg-[#EEF4EC] px-6 text-[14px] font-semibold text-[#4F7A45]">
+                <span className="relative inline-flex h-11 min-w-[162px] shrink-0 items-center justify-center rounded-[10px] bg-[#EEF4EC] px-6 text-[14px] font-semibold text-[#4F7A45]">
                   ✓ Avis publié
                 </span>
               ) : (
-                <Link to={actionTo} className={actionClass}>
+                <Link to={actionTo} className={`relative ${actionClass}`}>
                   {actionLabel}
                 </Link>
               )}
@@ -188,6 +211,7 @@ export function OrdersPage() {
           )
         })}
       </div>
+      )}
 
       <div className="mt-6 rounded-[12px] bg-[#F3E9DC] px-5 py-3.5 text-[13.5px] text-[#5B452F]">
         Vous recevez aussi un SMS à chaque étape : devis reçu, meuble prêt,

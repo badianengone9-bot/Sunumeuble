@@ -77,7 +77,7 @@ export function Footer() {
                   to="/espace-menuisier"
                   className="transition-colors hover:text-[#C9822A]"
                 >
-                  Comment ça marche
+                  Paiement sécurisé
                 </Link>
               </li>
             </ul>
