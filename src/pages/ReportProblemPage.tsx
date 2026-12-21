@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { ArrowLeft, Camera, CheckCircle2 } from 'lucide-react'
 import { useOrders } from '../context/OrdersContext'
+import { useMyOrders } from '../context/useMyOrders'
 import { toStoredPhoto } from '../components/PhotoUploader'
 
 const REASONS = [
@@ -13,7 +14,8 @@ const REASONS = [
 
 export function ReportProblemPage() {
   const { orderId } = useParams()
-  const { orders, reportProblem } = useOrders()
+  const { reportProblem } = useOrders()
+  const orders = useMyOrders()
   const order = orders.find((o) => o.id === orderId)
 
   const [reason, setReason] = useState(REASONS[1])

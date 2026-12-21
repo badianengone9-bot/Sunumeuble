@@ -1,6 +1,7 @@
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { formatCodeSpaced, formatFcfa } from '../data/catalog'
-import { useOrders } from '../context/OrdersContext'
+import { useClient } from '../context/ClientContext'
+import { useMyOrders } from '../context/useMyOrders'
 import type { OrderItem } from '../types'
 import { formatDayLong } from '../utils/dates'
 
@@ -80,13 +81,27 @@ function getSubtitle(order: OrderItem): string {
 }
 
 export function OrdersPage() {
-  const { orders } = useOrders()
+  const orders = useMyOrders()
+  const { logout } = useClient()
+  const navigate = useNavigate()
 
   return (
     <section className="mx-auto max-w-[1160px] px-5 pb-20 pt-10 sm:px-8">
-      <p className="text-[12px] font-bold uppercase tracking-[0.09em] text-[#A5601A]">
-        Mon suivi
-      </p>
+      <div className="flex items-center justify-between gap-4">
+        <p className="text-[12px] font-bold uppercase tracking-[0.09em] text-[#A5601A]">
+          Mon suivi
+        </p>
+        <button
+          type="button"
+          onClick={() => {
+            navigate('/', { replace: true })
+            logout()
+          }}
+          className="cursor-pointer text-[13px] font-semibold text-[#7A6650] transition-colors hover:text-[#A5601A] hover:underline"
+        >
+          Se déconnecter
+        </button>
+      </div>
       <h1 className="mt-1.5 font-display text-[40px] font-bold leading-tight text-[#4B2F13] sm:text-[46px]">
         Mes commandes
       </h1>

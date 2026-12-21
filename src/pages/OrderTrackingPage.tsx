@@ -3,11 +3,13 @@ import { Link, Navigate, useNavigate, useParams } from 'react-router-dom'
 import { ArrowLeft, Bell, Lock } from 'lucide-react'
 import { formatCodeSpaced, formatFcfa } from '../data/catalog'
 import { useOrders } from '../context/OrdersContext'
+import { useMyOrders } from '../context/useMyOrders'
 import { DeliveredOrderView } from '../components/DeliveredOrderView'
 
 export function OrderTrackingPage() {
   const { orderId } = useParams()
-  const { orders, updateOrderStatus } = useOrders()
+  const { updateOrderStatus } = useOrders()
+  const orders = useMyOrders()
   const navigate = useNavigate()
   const [smsOpen, setSmsOpen] = useState(false)
 

@@ -4,6 +4,7 @@ import { ArrowLeft, Check, Lock } from 'lucide-react'
 import { formatFcfa } from '../data/catalog'
 import { useArtisans, useCatalog } from '../context/PublicationsContext'
 import { useOrders } from '../context/OrdersContext'
+import { useMyOrders } from '../context/useMyOrders'
 import { CheckoutHeader } from '../components/CheckoutHeader'
 import { PaymentMethodSelector } from '../components/PaymentMethodSelector'
 import { Header } from '../components/Header'
@@ -12,7 +13,8 @@ import type { OrderItem } from '../types'
 
 export function CheckoutPage() {
   const { productId, quoteOrderId } = useParams()
-  const { orders, addOrder, acceptQuote } = useOrders()
+  const { addOrder, acceptQuote } = useOrders()
+  const orders = useMyOrders()
   const products = useCatalog()
   const ARTISANS = useArtisans()
 
