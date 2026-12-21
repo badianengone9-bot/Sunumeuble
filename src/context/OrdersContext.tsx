@@ -10,6 +10,7 @@ import {
   PRODUCTS,
   SALON_SUR_MESURE_IMAGE,
 } from '../data/catalog'
+import { useClient } from './ClientContext'
 import type {
   DeliveryAddress,
   OrderItem,
@@ -80,6 +81,7 @@ function loadOrders(): OrderItem[] {
 
 export function OrdersProvider({ children }: { children: ReactNode }) {
   const [orders, setOrders] = useState<OrderItem[]>(loadOrders)
+  const { client } = useClient()
 
   useEffect(() => {
     try {
@@ -106,6 +108,8 @@ export function OrdersProvider({ children }: { children: ReactNode }) {
     const created: OrderItem = {
       ...input,
       id,
+      // Each order belongs to the client who placed it.
+      ...(input.clientId || !client ? {} : { clientId: client.id }),
       date: new Date().toLocaleDateString('fr-FR', {
         day: '2-digit',
         month: 'short',

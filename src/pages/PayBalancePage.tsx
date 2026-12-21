@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import { ArrowLeft, Check } from 'lucide-react'
 import { formatFcfa } from '../data/catalog'
 import { useOrders } from '../context/OrdersContext'
+import { useMyOrders } from '../context/useMyOrders'
 import { CheckoutHeader } from '../components/CheckoutHeader'
 import { PaymentMethodSelector } from '../components/PaymentMethodSelector'
 import { Header } from '../components/Header'
@@ -11,7 +12,8 @@ import { OrderStateNotice } from '../components/OrderStateNotice'
 export function PayBalancePage() {
   const { orderId } = useParams()
   const navigate = useNavigate()
-  const { orders, payOrderBalance, updateOrderAddress } = useOrders()
+  const { payOrderBalance, updateOrderAddress } = useOrders()
+  const orders = useMyOrders()
   const order = orders.find((o) => o.id === orderId)
 
   const [view, setView] = useState<'pay' | 'edit-address' | 'done'>('pay')

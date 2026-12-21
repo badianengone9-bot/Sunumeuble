@@ -95,6 +95,8 @@ export interface ProblemDecision {
 
 export interface OrderItem {
   id: string
+  /** Owner (client account). No owner: the demonstration client's order. */
+  clientId?: string
   date: string
   title: string
   artisanId?: string

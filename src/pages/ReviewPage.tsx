@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { ArrowLeft, Star } from 'lucide-react'
 import { useOrders } from '../context/OrdersContext'
+import { useMyOrders } from '../context/useMyOrders'
 import { OrderStateNotice } from '../components/OrderStateNotice'
 import { Toast } from '../components/Toast'
 import { formatDayShort } from '../utils/dates'
@@ -13,7 +14,8 @@ const COMMENT_MAX = 500
 export function ReviewPage() {
   const { orderId } = useParams()
   const navigate = useNavigate()
-  const { orders, addReview } = useOrders()
+  const { addReview } = useOrders()
+  const orders = useMyOrders()
   const order = orders.find((o) => o.id === orderId)
 
   const [rating, setRating] = useState(0)

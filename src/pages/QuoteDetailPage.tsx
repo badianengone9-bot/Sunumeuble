@@ -2,12 +2,14 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import { ArrowLeft } from 'lucide-react'
 import { formatFcfa } from '../data/catalog'
 import { useOrders } from '../context/OrdersContext'
+import { useMyOrders } from '../context/useMyOrders'
 import { OrderStateNotice } from '../components/OrderStateNotice'
 
 export function QuoteDetailPage() {
   const { orderId } = useParams()
   const navigate = useNavigate()
-  const { orders, removeOrder } = useOrders()
+  const { removeOrder } = useOrders()
+  const orders = useMyOrders()
   const order = orders.find((o) => o.id === orderId)
 
   if (!order) {

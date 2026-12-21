@@ -18,6 +18,13 @@ import { CarpenterSpacePage } from './pages/CarpenterSpacePage'
 import { NotFoundPage } from './pages/NotFoundPage'
 import { ReviewPage } from './pages/ReviewPage'
 import { AdminProvider } from './context/AdminContext'
+import { ClientProvider } from './context/ClientContext'
+import { RequireClient } from './components/client/RequireClient'
+import { ClientLoginPage } from './pages/client/ClientLoginPage'
+import { ClientRegisterPage } from './pages/client/ClientRegisterPage'
+import { ClientVerifyPage } from './pages/client/ClientVerifyPage'
+import { ClientForgotPage } from './pages/client/ClientForgotPage'
+import { ClientNewPasswordPage } from './pages/client/ClientNewPasswordPage'
 import { AdminLayout } from './components/admin/AdminLayout'
 import { AdminLoginPage } from './pages/admin/AdminLoginPage'
 import { AdminDashboardPage } from './pages/admin/AdminDashboardPage'
@@ -85,15 +92,83 @@ function AppLayout() {
           <Route path="/realisations/:productId" element={<RealisationsPage />} />
           <Route path="/menuisiers" element={<MenuisiersPage />} />
           <Route path="/menuisiers/:artisanId" element={<MenuisiersPage />} />
-          <Route path="/demande-sur-mesure" element={<CustomRequestPage />} />
-          <Route path="/mes-commandes" element={<OrdersPage />} />
-          <Route path="/mes-commandes/:orderId" element={<OrderTrackingPage />} />
-          <Route path="/mes-commandes/:orderId/devis" element={<QuoteDetailPage />} />
-          <Route path="/mes-commandes/:orderId/signaler" element={<ReportProblemPage />} />
-          <Route path="/mes-commandes/:orderId/avis" element={<ReviewPage />} />
-          <Route path="/commander/:productId" element={<CheckoutPage />} />
-          <Route path="/commander/devis/:quoteOrderId" element={<CheckoutPage />} />
-          <Route path="/commande/:orderId/payer-reste" element={<PayBalancePage />} />
+          <Route
+            path="/demande-sur-mesure"
+            element={
+              <RequireClient purchase>
+                <CustomRequestPage />
+              </RequireClient>
+            }
+          />
+          <Route path="/connexion" element={<ClientLoginPage />} />
+          <Route path="/creer-un-compte" element={<ClientRegisterPage />} />
+          <Route path="/verifier-mon-numero" element={<ClientVerifyPage />} />
+          <Route path="/mot-de-passe-oublie" element={<ClientForgotPage />} />
+          <Route path="/nouveau-mot-de-passe" element={<ClientNewPasswordPage />} />
+          <Route
+            path="/mes-commandes"
+            element={
+              <RequireClient>
+                <OrdersPage />
+              </RequireClient>
+            }
+          />
+          <Route
+            path="/mes-commandes/:orderId"
+            element={
+              <RequireClient>
+                <OrderTrackingPage />
+              </RequireClient>
+            }
+          />
+          <Route
+            path="/mes-commandes/:orderId/devis"
+            element={
+              <RequireClient>
+                <QuoteDetailPage />
+              </RequireClient>
+            }
+          />
+          <Route
+            path="/mes-commandes/:orderId/signaler"
+            element={
+              <RequireClient>
+                <ReportProblemPage />
+              </RequireClient>
+            }
+          />
+          <Route
+            path="/mes-commandes/:orderId/avis"
+            element={
+              <RequireClient>
+                <ReviewPage />
+              </RequireClient>
+            }
+          />
+          <Route
+            path="/commander/:productId"
+            element={
+              <RequireClient purchase>
+                <CheckoutPage />
+              </RequireClient>
+            }
+          />
+          <Route
+            path="/commander/devis/:quoteOrderId"
+            element={
+              <RequireClient purchase>
+                <CheckoutPage />
+              </RequireClient>
+            }
+          />
+          <Route
+            path="/commande/:orderId/payer-reste"
+            element={
+              <RequireClient purchase>
+                <PayBalancePage />
+              </RequireClient>
+            }
+          />
           <Route path="/espace-menuisier" element={<CarpenterSpacePage />} />
           <Route path="*" element={<NotFoundPage />} />
         </Routes>
@@ -108,13 +183,16 @@ export function App() {
     <BrowserRouter>
       {/* The back office's moderation shapes the public catalogue: it sits above it. */}
       <AdminProvider>
-        {/* Orders first: the carpenters' ratings come from the clients' reviews. */}
-        <OrdersProvider>
-          <PublicationsProvider>
-            <ScrollToTop />
-            <AppLayout />
-          </PublicationsProvider>
-        </OrdersProvider>
+        {/* The signed-in client owns the orders: it sits above them. */}
+        <ClientProvider>
+          {/* Orders first: the carpenters' ratings come from the clients' reviews. */}
+          <OrdersProvider>
+            <PublicationsProvider>
+              <ScrollToTop />
+              <AppLayout />
+            </PublicationsProvider>
+          </OrdersProvider>
+        </ClientProvider>
       </AdminProvider>
     </BrowserRouter>
   )
