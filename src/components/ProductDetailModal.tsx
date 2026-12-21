@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom'
 import { MapPin, Ruler, ShieldCheck, Sparkles, X } from 'lucide-react'
-import { ARTISANS, formatFcfa } from '../data/catalog'
+import { formatFcfa, formatProductPrice } from '../data/catalog'
+import { useArtisans } from '../context/PublicationsContext'
 import type { Product } from '../types'
 
 interface ProductDetailModalProps {
@@ -9,11 +10,26 @@ interface ProductDetailModalProps {
 }
 
 export function ProductDetailModal({ product, onClose }: ProductDetailModalProps) {
+  const artisans = useArtisans()
   if (!product) return null
 
-  const artisan = ARTISANS.find((a) => a.id === product.artisanId)
+  const artisan = artisans.find((a) => a.id === product.artisanId)
   const isAvailable = product.availability === 'disponible'
   const deposit = Math.round(product.priceFcfa / 2)
+  const ctaClass =
+    'inline-flex h-12 w-full items-center justify-center rounded-[10px] bg-[#A5601A] text-[15px] font-semibold text-white transition-colors hover:bg-[#8E5013]'
+  const cta = product.priceOnQuote ? (
+    // No fixed price: no direct purchase, the client asks this carpenter for a quote.
+    <Link to={`/demande-sur-mesure?artisan=${product.artisanId}`} onClick={onClose} className={ctaClass}>
+      Demander un devis
+    </Link>
+  ) : (
+    <Link to={`/commander/${product.id}`} onClick={onClose} className={ctaClass}>
+      {isAvailable
+        ? `Commander · ${formatFcfa(product.priceFcfa)}`
+        : `Commander (acompte ${formatFcfa(deposit)})`}
+    </Link>
+  )
 
   return (
     <div
@@ -67,7 +83,9 @@ export function ProductDetailModal({ product, onClose }: ProductDetailModalProps
                   </p>
                 </div>
                 <span className="shrink-0 rounded-full bg-[#F6E7D1] px-2.5 py-0.5 text-[12px] font-semibold text-[#4B2F13]">
-                  ★ {artisan.rating}
+                  {artisan.reviewCount > 0
+                    ? `★ ${artisan.rating} · ${artisan.reviewCount} avis`
+                    : 'Nouveau'}
                 </span>
               </div>
             )}
@@ -96,9 +114,9 @@ export function ProductDetailModal({ product, onClose }: ProductDetailModalProps
             </div>
 
             <p className="mt-4 text-[26px] font-extrabold text-[#4B2F13] tabular-nums">
-              {formatFcfa(product.priceFcfa)}
+              {formatProductPrice(product)}
             </p>
-            {!isAvailable && (
+            {!isAvailable && !product.priceOnQuote && (
               <p className="mt-0.5 text-[13.5px] font-medium text-[#A5601A]">
                 Acompte de 50 % aujourd’hui ({formatFcfa(deposit)}), le reste à la fabrication terminée.
               </p>
@@ -124,15 +142,8 @@ export function ProductDetailModal({ product, onClose }: ProductDetailModalProps
             </div>
 
             <div className="mt-auto space-y-3 pt-6">
-              <Link
-                to={`/commander/${product.id}`}
-                onClick={onClose}
-                className="inline-flex h-12 w-full items-center justify-center rounded-[10px] bg-[#A5601A] text-[15px] font-semibold text-white transition-colors hover:bg-[#8E5013]"
-              >
-                {isAvailable
-                  ? `Commander · ${formatFcfa(product.priceFcfa)}`
-                  : `Commander (acompte ${formatFcfa(deposit)})`}
-              </Link>
+              {/* On mobile the button lives in the bar fixed at the bottom (below). */}
+              <div className="hidden md:block">{cta}</div>
 
               <p className="flex items-center justify-center gap-1.5 text-[12px] text-[#7A6650]">
                 <ShieldCheck className="h-4 w-4 text-[#A5601A]" />
@@ -140,6 +151,11 @@ export function ProductDetailModal({ product, onClose }: ProductDetailModalProps
               </p>
             </div>
           </div>
+        </div>
+
+        {/* Mobile: the main button stays visible at the bottom while scrolling. */}
+        <div className="sticky bottom-0 z-10 border-t border-[#E6DCCB] bg-[#FBF8F3]/95 px-4 py-3 backdrop-blur md:hidden">
+          {cta}
         </div>
       </div>
     </div>

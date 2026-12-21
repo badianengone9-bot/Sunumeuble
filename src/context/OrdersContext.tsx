@@ -1,6 +1,22 @@
-import { createContext, useContext, useState, type ReactNode } from 'react'
-import { INITIAL_ORDERS } from '../data/catalog'
-import type { DeliveryAddress, OrderItem, OrderStatus } from '../types'
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useState,
+  type ReactNode,
+} from 'react'
+import {
+  INITIAL_ORDERS,
+  PRODUCTS,
+  SALON_SUR_MESURE_IMAGE,
+} from '../data/catalog'
+import type {
+  DeliveryAddress,
+  OrderItem,
+  OrderReview,
+  OrderStatus,
+  ProblemDecision,
+} from '../types'
 
 interface OrdersContextValue {
   orders: OrderItem[]
@@ -16,7 +32,12 @@ interface OrdersContextValue {
     paymentMethod: 'Wave' | 'Orange Money',
     address: DeliveryAddress,
   ) => OrderItem | undefined
-  reportProblem: (orderId: string, summary: string) => void
+  reportProblem: (orderId: string, summary: string, photo?: string) => void
+  /** Back office: cancel the order and refund the client. */
+  refundOrder: (orderId: string) => void
+  /** Back office: decision on a reported problem. */
+  resolveProblem: (orderId: string, decision: ProblemDecision) => void
+  addReview: (orderId: string, review: Omit<OrderReview, 'date'>) => void
   removeOrder: (orderId: string) => void
 }
 
@@ -26,20 +47,72 @@ function generateCode(): string {
   return String(Math.floor(1000 + Math.random() * 9000))
 }
 
+const STORAGE_KEY = 'sunu-meuble:orders:v1'
+
+/**
+ * Image URLs are build-specific (hashed by Vite), so after loading saved
+ * orders we point each image back at the current asset.
+ */
+function refreshImage(order: OrderItem): OrderItem {
+  const initial = INITIAL_ORDERS.find((o) => o.id === order.id)
+  if (initial) return { ...order, image: initial.image }
+  // A carpenter's uploaded photo is stored as-is and does not depend on the build.
+  if (order.image?.startsWith('data:')) return order
+  const product = PRODUCTS.find((p) => order.title.startsWith(p.title))
+  if (product) return { ...order, image: product.image }
+  // A photo uploaded in a custom request only lives for one visit.
+  if (order.image?.startsWith('blob:')) {
+    return { ...order, image: SALON_SUR_MESURE_IMAGE }
+  }
+  return order
+}
+
+function loadOrders(): OrderItem[] {
+  try {
+    const raw = window.localStorage.getItem(STORAGE_KEY)
+    if (!raw) return INITIAL_ORDERS
+    const parsed = JSON.parse(raw)
+    return Array.isArray(parsed) ? (parsed as OrderItem[]).map(refreshImage) : INITIAL_ORDERS
+  } catch {
+    return INITIAL_ORDERS
+  }
+}
+
 export function OrdersProvider({ children }: { children: ReactNode }) {
-  const [orders, setOrders] = useState<OrderItem[]>(INITIAL_ORDERS)
+  const [orders, setOrders] = useState<OrderItem[]>(loadOrders)
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(orders))
+    } catch {
+      // Storage full or unavailable (private mode): keep working in memory.
+    }
+  }, [orders])
+
+  // The back office (another tab) may refund or settle an order: follow its changes.
+  useEffect(() => {
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === STORAGE_KEY) setOrders(loadOrders())
+    }
+    window.addEventListener('storage', onStorage)
+    return () => window.removeEventListener('storage', onStorage)
+  }, [])
 
   function addOrder(input: Omit<OrderItem, 'id' | 'date'>): OrderItem {
-    const num = Math.floor(2420 + Math.random() * 500)
+    let id: string
+    do {
+      id = `SM-${Math.floor(2420 + Math.random() * 7500)}`
+    } while (orders.some((o) => o.id === id))
     const created: OrderItem = {
       ...input,
-      id: `SM-${num}`,
+      id,
       date: new Date().toLocaleDateString('fr-FR', {
         day: '2-digit',
         month: 'short',
         year: 'numeric',
       }),
       deliveryCode: input.deliveryCode ?? generateCode(),
+      ...(input.paidAmountFcfa > 0 && !input.paidAt ? { paidAt: new Date().toISOString() } : {}),
     }
     setOrders((prev) => [created, ...prev])
     return created
@@ -48,7 +121,16 @@ export function OrdersProvider({ children }: { children: ReactNode }) {
   function updateOrderStatus(orderId: string, status: OrderStatus) {
     setOrders((prev) =>
       prev.map((o) =>
-        o.id === orderId ? { ...o, status, isNew: false } : o,
+        o.id === orderId
+          ? {
+              ...o,
+              status,
+              isNew: false,
+              ...(status === 'livree' && !o.deliveredAt
+                ? { deliveredAt: new Date().toISOString() }
+                : {}),
+            }
+          : o,
       ),
     )
   }
@@ -65,21 +147,17 @@ export function OrdersProvider({ children }: { children: ReactNode }) {
     orderId: string,
     paymentMethod: 'Wave' | 'Orange Money',
   ): OrderItem | undefined {
-    let updated: OrderItem | undefined
-    setOrders((prev) =>
-      prev.map((o) => {
-        if (o.id !== orderId) return o
-        updated = {
-          ...o,
-          paidAmountFcfa: o.totalPriceFcfa ?? o.paidAmountFcfa,
-          paymentMethod,
-          status: 'en-livraison',
-          deliveryCode: o.deliveryCode ?? generateCode(),
-          isNew: false,
-        }
-        return updated
-      }),
-    )
+    const current = orders.find((o) => o.id === orderId)
+    if (!current) return undefined
+    const updated: OrderItem = {
+      ...current,
+      paidAmountFcfa: current.totalPriceFcfa ?? current.paidAmountFcfa,
+      paymentMethod,
+      status: 'en-livraison',
+      deliveryCode: current.deliveryCode ?? generateCode(),
+      isNew: false,
+    }
+    setOrders((prev) => prev.map((o) => (o.id === orderId ? updated : o)))
     return updated
   }
 
@@ -88,33 +166,72 @@ export function OrdersProvider({ children }: { children: ReactNode }) {
     paymentMethod: 'Wave' | 'Orange Money',
     address: DeliveryAddress,
   ): OrderItem | undefined {
-    let updated: OrderItem | undefined
-    setOrders((prev) =>
-      prev.map((o) => {
-        if (o.id !== orderId) return o
-        const total = o.totalPriceFcfa ?? 0
-        updated = {
-          ...o,
-          paidAmountFcfa: Math.round(total / 2),
-          paymentMethod,
-          deliveryAddress: address,
-          status: 'en-fabrication',
-          deliveryCode: o.deliveryCode ?? generateCode(),
-          isNew: false,
-        }
-        return updated
-      }),
-    )
+    const current = orders.find((o) => o.id === orderId)
+    if (!current) return undefined
+    const total = current.totalPriceFcfa ?? 0
+    const updated: OrderItem = {
+      ...current,
+      paidAmountFcfa: Math.round(total / 2),
+      paymentMethod,
+      paidAt: new Date().toISOString(),
+      deliveryAddress: address,
+      status: 'en-fabrication',
+      deliveryCode: current.deliveryCode ?? generateCode(),
+      isNew: false,
+    }
+    setOrders((prev) => prev.map((o) => (o.id === orderId ? updated : o)))
     return updated
   }
 
-  function reportProblem(orderId: string, summary: string) {
+  function reportProblem(orderId: string, summary: string, photo?: string) {
     setOrders((prev) =>
       prev.map((o) =>
         o.id === orderId
-          ? { ...o, status: 'probleme-signale', problemSummary: summary, isNew: false }
+          ? {
+              ...o,
+              status: 'probleme-signale',
+              problemSummary: summary,
+              problemAt: new Date().toISOString(),
+              problemPhoto: photo,
+              problemDecision: undefined,
+              isNew: false,
+            }
           : o,
       ),
+    )
+  }
+
+  function refundOrder(orderId: string) {
+    setOrders((prev) =>
+      prev.map((o) =>
+        o.id === orderId
+          ? { ...o, status: 'remboursee', refundedAt: new Date().toISOString(), isNew: false }
+          : o,
+      ),
+    )
+  }
+
+  function resolveProblem(orderId: string, decision: ProblemDecision) {
+    setOrders((prev) =>
+      prev.map((o) => {
+        if (o.id !== orderId) return o
+        if (decision.decision === 'remboursement') {
+          return { ...o, problemDecision: decision, status: 'remboursee', refundedAt: decision.date }
+        }
+        // Repair or exchange: the carpenter delivers again, the client confirms with the code.
+        return { ...o, problemDecision: decision, status: 'en-livraison', deliveredAt: undefined }
+      }),
+    )
+  }
+
+  function addReview(orderId: string, review: Omit<OrderReview, 'date'>) {
+    const date = new Date().toLocaleDateString('fr-FR', {
+      day: '2-digit',
+      month: 'short',
+      year: 'numeric',
+    })
+    setOrders((prev) =>
+      prev.map((o) => (o.id === orderId ? { ...o, review: { ...review, date } } : o)),
     )
   }
 
@@ -132,6 +249,9 @@ export function OrdersProvider({ children }: { children: ReactNode }) {
         payOrderBalance,
         acceptQuote,
         reportProblem,
+        refundOrder,
+        resolveProblem,
+        addReview,
         removeOrder,
       }}
     >

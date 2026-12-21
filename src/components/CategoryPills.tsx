@@ -25,7 +25,7 @@ export function CategoryPills({
             key={category}
             type="button"
             onClick={() => onSelect(category)}
-            className={`cursor-pointer rounded-full px-4 py-1.5 text-[13px] font-semibold transition-all ${
+            className={`inline-flex min-h-10 cursor-pointer items-center rounded-full px-4 py-1.5 text-[13px] font-semibold transition-all md:min-h-0 ${
               active
                 ? 'bg-[#A5601A] text-white shadow-xs'
                 : 'border border-[#E6DCCB] bg-white text-[#4B2F13] hover:border-[#C9822A] hover:text-[#A5601A]'

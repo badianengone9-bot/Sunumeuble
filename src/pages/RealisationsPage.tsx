@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { ChevronRight, Search } from 'lucide-react'
-import { PRODUCTS } from '../data/catalog'
+import { useCatalog } from '../context/PublicationsContext'
 import { CategoryPills } from '../components/CategoryPills'
 import { ProductCard } from '../components/ProductCard'
 import { ProductDetailModal } from '../components/ProductDetailModal'
@@ -11,6 +11,9 @@ type FilterMode = 'tous' | AvailabilityType
 
 export function RealisationsPage() {
   const [searchParams, setSearchParams] = useSearchParams()
+  const { productId } = useParams()
+  const navigate = useNavigate()
+  const products = useCatalog()
   const initialQuery = searchParams.get('q') ?? ''
   const initialType = searchParams.get('type')
   const normalizedType: FilterMode =
@@ -22,7 +25,20 @@ export function RealisationsPage() {
   const [availabilityFilter, setAvailabilityFilter] =
     useState<FilterMode>(normalizedType)
   const [selectedCategory, setSelectedCategory] = useState<CategoryId>('Tout')
-  const [selectedProduct, setSelectedProduct] = useState<Product | null>(null)
+  // The open product lives in the URL (/realisations/:productId) so it can be shared.
+  const selectedProduct = productId
+    ? (products.find((p) => p.id === productId) ?? null)
+    : null
+
+  function openProduct(product: Product) {
+    const qs = searchParams.toString()
+    navigate(`/realisations/${product.id}${qs ? `?${qs}` : ''}`)
+  }
+
+  function closeProduct() {
+    const qs = searchParams.toString()
+    navigate(`/realisations${qs ? `?${qs}` : ''}`)
+  }
 
   useEffect(() => {
     const paramQ = searchParams.get('q') ?? ''
@@ -59,7 +75,7 @@ export function RealisationsPage() {
 
   const filteredProducts = useMemo(() => {
     const normalized = query.trim().toLowerCase()
-    return PRODUCTS.filter((item) => {
+    return products.filter((item) => {
       if (
         availabilityFilter !== 'tous' &&
         item.availability !== availabilityFilter
@@ -76,7 +92,7 @@ export function RealisationsPage() {
       }
       return true
     })
-  }, [query, availabilityFilter, selectedCategory])
+  }, [products, query, availabilityFilter, selectedCategory])
 
   function resetFilters() {
     setQuery('')
@@ -178,7 +194,7 @@ export function RealisationsPage() {
               <ProductCard
                 key={product.id}
                 product={product}
-                onSelect={setSelectedProduct}
+                onSelect={openProduct}
               />
             ))}
           </div>
@@ -203,7 +219,7 @@ export function RealisationsPage() {
 
       <ProductDetailModal
         product={selectedProduct}
-        onClose={() => setSelectedProduct(null)}
+        onClose={closeProduct}
       />
     </>
   )

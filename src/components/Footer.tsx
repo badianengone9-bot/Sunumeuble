@@ -74,10 +74,10 @@ export function Footer() {
               </li>
               <li>
                 <Link
-                  to="/mes-commandes"
+                  to="/espace-menuisier"
                   className="transition-colors hover:text-[#C9822A]"
                 >
-                  Paiement sécurisé
+                  Comment ça marche
                 </Link>
               </li>
             </ul>
