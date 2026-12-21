@@ -9,12 +9,20 @@ import {
   ShieldCheck,
   Smartphone,
 } from 'lucide-react'
-import { HERO_IMAGE } from '../data/catalog'
+import { HERO_IMAGE, PRODUCTS } from '../data/catalog'
 import { useCatalog } from '../context/PublicationsContext'
 import { CategoryPills } from '../components/CategoryPills'
 import { ProductCard } from '../components/ProductCard'
 import { ProductDetailModal } from '../components/ProductDetailModal'
-import type { CategoryId, Product } from '../types'
+import type { CategoryId, FurnitureCategory, Product } from '../types'
+
+/** "Tout" on the home page: one card per category, in the order of the mock-up. */
+const FEATURED_ORDER: FurnitureCategory[] = ['Lits', 'Armoires', 'Tables', 'Salons']
+/** Position in the original catalogue (newer listings come after). */
+const catalogueRank = (p: Product) => {
+  const i = PRODUCTS.findIndex((x) => x.id === p.id)
+  return i === -1 ? PRODUCTS.length : i
+}
 
 export function HomePage() {
   const navigate = useNavigate()
@@ -24,11 +32,19 @@ export function HomePage() {
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null)
 
   const featuredProducts = useMemo(() => {
-    const filtered =
-      selectedCategory === 'Tout'
-        ? products
-        : products.filter((p) => p.category === selectedCategory)
-    return filtered.slice(0, 4)
+    if (selectedCategory !== 'Tout') {
+      return products.filter((p) => p.category === selectedCategory).slice(0, 4)
+    }
+    // Lit, Armoire, Table, Salon: the first online piece of each category.
+    const picked = FEATURED_ORDER.flatMap((category) => {
+      const inCategory = products
+        .filter((p) => p.category === category)
+        .sort((a, b) => catalogueRank(a) - catalogueRank(b))
+      return inCategory.length ? [inCategory[0]] : []
+    })
+    // A category with nothing online: fill with other pieces.
+    const rest = products.filter((p) => !picked.includes(p))
+    return [...picked, ...rest].slice(0, 4)
   }, [products, selectedCategory])
 
   function handleSearchSubmit(e: React.FormEvent) {
