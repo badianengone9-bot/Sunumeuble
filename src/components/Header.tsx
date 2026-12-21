@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link, NavLink } from 'react-router-dom'
 import { Menu, X } from 'lucide-react'
-import { Logo } from './Logo'
+import logoSunuMeuble from '../assets/images/logo-sunu-meuble.png'
 
 const NAV_LINKS = [
   { to: '/', label: 'Accueil', end: true },
@@ -22,7 +22,13 @@ export function Header() {
           className="shrink-0 transition-opacity hover:opacity-90"
           aria-label="SUNU MEUBLE — Accueil"
         >
-          <Logo variant="light" />
+          <img
+            src={logoSunuMeuble}
+            alt="SUNU MEUBLE"
+            width={433}
+            height={144}
+            className="h-11 w-auto"
+          />
         </Link>
 
         {/* Desktop navigation */}
