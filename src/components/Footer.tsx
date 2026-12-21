@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom'
-import { Logo } from './Logo'
+import logoSunuMeubleFooter from '../assets/images/logo-sunu-meuble-footer.png'
 
 export function Footer() {
   return (
@@ -9,7 +9,13 @@ export function Footer() {
           {/* Brand column */}
           <div className="md:col-span-5">
             <Link to="/" aria-label="SUNU MEUBLE">
-              <Logo variant="dark" />
+              <img
+                src={logoSunuMeubleFooter}
+                alt="SUNU MEUBLE"
+                width={434}
+                height={144}
+                className="h-11 w-auto"
+              />
             </Link>
             <p className="mt-4 max-w-[260px] text-[14px] leading-relaxed text-[#E6D7C3]">
               Le meuble, le lien, le Sénégal. Valorisation des réalisations des
