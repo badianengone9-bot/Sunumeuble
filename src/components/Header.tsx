@@ -8,6 +8,7 @@ const NAV_LINKS = [
   { to: '/realisations', label: 'Réalisations' },
   { to: '/menuisiers', label: 'Menuisiers' },
   { to: '/demande-sur-mesure', label: 'Demande sur mesure' },
+  { to: '/creer-mon-meuble', label: 'Créer en 3D' },
   { to: '/mes-commandes', label: 'Mes commandes' },
 ]
 

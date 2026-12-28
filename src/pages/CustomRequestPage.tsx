@@ -1,11 +1,12 @@
 import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { ArrowLeft, ArrowRight, Check, Plus } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Check, Plus, Rotate3d } from 'lucide-react'
 import {
   DAKAR_NEIGHBORHOODS,
   SALON_SUR_MESURE_IMAGE,
 } from '../data/catalog'
 import { useOrders } from '../context/OrdersContext'
+import { lireCreation, oublierCreation } from '../data/configurateur'
 import { useArtisans } from '../context/PublicationsContext'
 
 export function CustomRequestPage() {
@@ -16,8 +17,10 @@ export function CustomRequestPage() {
     (a) => a.id === searchParams.get('artisan'),
   )
   const [step, setStep] = useState<1 | 2 | 3 | 4>(1)
-  const [previewUrl, setPreviewUrl] = useState<string | null>(null)
-  const [message, setMessage] = useState('')
+  // Une création du studio 3D arrive avec son image et tous les choix du client.
+  const [creation3D] = useState(() => lireCreation())
+  const [previewUrl, setPreviewUrl] = useState<string | null>(creation3D?.photo || null)
+  const [message, setMessage] = useState(creation3D?.message ?? '')
   const [selectedArtisanId, setSelectedArtisanId] = useState(
     requestedArtisan?.id ?? ARTISANS[0].id,
   )
@@ -60,6 +63,7 @@ export function CustomRequestPage() {
         landmark: '',
       },
     })
+    oublierCreation()
     setStep(4)
     window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior })
   }
@@ -228,6 +232,15 @@ export function CustomRequestPage() {
                 />
               </label>
 
+              <Link
+                to="/creer-mon-meuble"
+                className="flex items-center gap-2 rounded-[12px] border border-[#E6DCCB] bg-[#F7F1E8] px-4 py-3 text-[14px] font-semibold text-[#4B2F13] hover:border-[#C9822A]"
+              >
+                <Rotate3d className="h-5 w-5 text-[#A5601A]" />
+                {creation3D ? 'Modifier mon meuble dans le studio 3D' : 'Pas de photo ? Créez votre meuble en 3D'}
+                <ArrowRight className="ml-auto h-4 w-4 text-[#A5601A]" />
+              </Link>
+
               <div>
                 <label
                   htmlFor="cr-msg"
@@ -235,13 +248,13 @@ export function CustomRequestPage() {
                 >
                   Un message pour le menuisier (facultatif)
                 </label>
-                <input
+                <textarea
                   id="cr-msg"
-                  type="text"
+                  rows={creation3D ? 4 : 2}
                   value={message}
                   onChange={(e) => setMessage(e.target.value)}
                   placeholder="Ex. : Pouvez-vous fabriquer ce meuble ? Je le voudrais en 160 × 200 cm."
-                  className="h-11 w-full rounded-[10px] border border-[#E6DCCB] px-3.5 text-[14px] text-[#4B2F13] placeholder:text-[#9D8A74] focus:border-[#A5601A] focus:outline-none"
+                  className="w-full resize-none rounded-[10px] border border-[#E6DCCB] px-3.5 py-2.5 text-[14px] leading-relaxed text-[#4B2F13] placeholder:text-[#9D8A74] focus:border-[#A5601A] focus:outline-none"
                 />
               </div>
             </div>

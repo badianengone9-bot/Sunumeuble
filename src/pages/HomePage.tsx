@@ -5,6 +5,7 @@ import {
   Camera,
   Columns2,
   Pencil,
+  Rotate3d,
   Search,
   ShieldCheck,
   Smartphone,
@@ -228,6 +229,32 @@ export function HomePage() {
               animated
             />
           ))}
+        </div>
+      </section>
+
+      {/* Studio 3D */}
+      <section className="mx-auto max-w-[1160px] px-5 pb-20 sm:px-8">
+        <div className="flex flex-col items-start justify-between gap-6 rounded-[24px] bg-[#4B2F13] p-8 text-white sm:flex-row sm:items-center sm:p-10">
+          <div className="flex items-start gap-4">
+            <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[14px] bg-white/10">
+              <Rotate3d className="h-6 w-6 text-[#F0C58A]" strokeWidth={1.7} />
+            </span>
+            <div>
+              <h2 className="font-display text-[26px] font-bold leading-tight sm:text-[30px]">
+                Créez votre meuble en 3D
+              </h2>
+              <p className="mt-1.5 max-w-[520px] text-[15px] text-white/80">
+                Choisissez le bois et la couleur, voyez-le dans un salon, puis envoyez-le à un menuisier.
+              </p>
+            </div>
+          </div>
+          <Link
+            to="/creer-mon-meuble"
+            className="inline-flex h-12 shrink-0 items-center justify-center gap-2 rounded-[12px] bg-[#C9822A] px-7 text-[15px] font-semibold text-white transition-colors hover:bg-[#A5601A]"
+          >
+            Essayer le studio 3D
+            <ArrowRight className="h-4 w-4" />
+          </Link>
         </div>
       </section>
 

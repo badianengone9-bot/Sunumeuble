@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { Suspense, lazy, useEffect, useRef } from 'react'
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { OrdersProvider } from './context/OrdersContext'
 import { PublicationsProvider } from './context/PublicationsContext'
@@ -17,6 +17,7 @@ import { PayBalancePage } from './pages/PayBalancePage'
 import { CarpenterSpacePage } from './pages/CarpenterSpacePage'
 import { NotFoundPage } from './pages/NotFoundPage'
 import { ReviewPage } from './pages/ReviewPage'
+const ConfigurateurPage = lazy(() => import('./pages/ConfigurateurPage'))
 import { AdminProvider } from './context/AdminContext'
 import { ClientProvider } from './context/ClientContext'
 import { RequireClient } from './components/client/RequireClient'
@@ -98,6 +99,18 @@ function AppLayout() {
               <RequireClient purchase>
                 <CustomRequestPage />
               </RequireClient>
+            }
+          />
+          <Route
+            path="/creer-mon-meuble"
+            element={
+              <Suspense
+                fallback={
+                  <p className="px-5 py-24 text-center text-[15px] text-[#7A6650]">Chargement du studio 3D…</p>
+                }
+              >
+                <ConfigurateurPage />
+              </Suspense>
             }
           />
           <Route path="/connexion" element={<ClientLoginPage />} />
