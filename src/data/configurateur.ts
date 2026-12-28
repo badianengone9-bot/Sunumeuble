@@ -116,6 +116,22 @@ export function messagePourMenuisier(modele: Modele, bois: Nuance, couleur: Nuan
   ].join(' · ')
 }
 
+export interface ChoixPiece {
+  modele: Modele
+  bois: Nuance
+  couleur: Nuance
+}
+
+/** Message unique pour tout l'ensemble : chaque meuble avec chacun de ses choix. */
+export function messagePourEnsemble(choix: ChoixPiece[]): string {
+  if (choix.length === 1) return messagePourMenuisier(choix[0].modele, choix[0].bois, choix[0].couleur)
+  const lignes = choix.map(
+    (c, i) =>
+      `${i + 1}) ${c.modele.nom} · Bois : ${c.bois.nom} · ${c.modele.partieCouleur} : ${c.couleur.nom} · ${c.modele.dimensions}`,
+  )
+  return [`Ensemble créé en 3D (${choix.length} meubles) :`, ...lignes, 'Pouvez-vous me faire un devis pour tout l’ensemble ?'].join('\n')
+}
+
 export function lireCreation(): CreationEnvoyee | null {
   try {
     const brut = sessionStorage.getItem(CLE_CREATION_3D)
