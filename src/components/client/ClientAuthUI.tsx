@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
-import { ArrowLeft, MessageSquare } from 'lucide-react'
+import { ArrowLeft, Check, Eye, EyeOff, MessageSquare } from 'lucide-react'
 import { formatLocal, toLocalDigits } from '../SenegalPhoneInput'
 
 /* ── Where to go after signing in ──────────────────────────────────────── */
@@ -41,13 +41,13 @@ export function useAuthTarget() {
 
 /* ── Styles shared by all the account pages ────────────────────────────── */
 
-export const labelClass = 'mb-1.5 block text-[13.5px] font-semibold text-[#4B2F13]'
+export const labelClass = 'mb-2 block text-[13px] font-semibold text-[#4B2F13]'
 export const inputClass =
-  'h-11 w-full rounded-[10px] border border-[#E6DCCB] bg-white px-3.5 text-[14px] text-[#4B2F13] placeholder:text-[#9A8873] focus:border-[#A5601A] focus:outline-none'
+  'h-12 w-full rounded-[10px] border border-[#E6DCCB] bg-white px-4 text-[14px] text-[#4B2F13] placeholder:text-[#9A8873] focus:border-[#A5601A] focus:outline-none'
 export const primaryButtonClass =
-  'inline-flex h-12 w-full cursor-pointer items-center justify-center rounded-[10px] bg-[#A5601A] text-[15px] font-semibold text-white transition-colors hover:bg-[#8E5013] disabled:cursor-wait disabled:opacity-70'
+  'inline-flex h-[52px] w-full cursor-pointer items-center justify-center rounded-[12px] bg-[#A5601A] text-[15px] font-semibold text-white transition-colors hover:bg-[#8E5013] disabled:cursor-wait disabled:opacity-70'
 export const linkButtonClass =
-  'cursor-pointer text-[13px] font-semibold text-[#A5601A] hover:underline'
+  'cursor-pointer text-[15px] font-semibold text-[#A5601A] hover:underline'
 
 export const PHONE_PATTERN = /^7\d{8}$/
 
@@ -69,7 +69,7 @@ export function AuthShell({
 }) {
   const navigate = useNavigate()
   return (
-    <section className="mx-auto max-w-[624px] px-5 pb-24 pt-10 sm:px-8">
+    <section className="mx-auto max-w-[624px] px-5 pb-24 pt-12 sm:px-8">
       <button
         type="button"
         onClick={() => {
@@ -77,21 +77,21 @@ export function AuthShell({
           if ((window.history.state?.idx ?? 0) > 0) navigate(-1)
           else navigate('/')
         }}
-        className="inline-flex cursor-pointer items-center gap-1.5 text-[13.5px] font-semibold text-[#A5601A] hover:text-[#8E5013]"
+        className="inline-flex cursor-pointer items-center gap-1.5 text-[15px] font-semibold text-[#A5601A] hover:text-[#8E5013]"
       >
         <ArrowLeft className="h-4 w-4" aria-hidden="true" />
         Retour
       </button>
 
-      <p className="mt-5 text-[12px] font-bold uppercase tracking-[0.08em] text-[#A5601A]">
+      <p className="mt-6 text-[13px] font-semibold uppercase text-[#A5601A]">
         {eyebrow}
       </p>
-      <h1 className="mt-1.5 font-display text-[38px] font-bold leading-tight text-[#4B2F13]">
+      <h1 className="mt-2.5 font-display text-[34px] font-bold leading-tight text-[#4B2F13] sm:text-[40px]">
         {title}
       </h1>
-      <p className="mt-2 text-[15px] text-[#6B543E]">{subtitle}</p>
+      <p className="mt-2.5 text-[16px] leading-[1.5] text-[#7A6650] sm:text-[17px]">{subtitle}</p>
 
-      <div className="mt-7 space-y-4 rounded-[20px] border border-[#E6DCCB] bg-white p-6 sm:p-8">
+      <div className="mt-6 space-y-5 rounded-[20px] border border-[#E8DCCB] bg-white p-6 sm:px-10 sm:py-9">
         {children}
       </div>
       {below}
@@ -101,7 +101,7 @@ export function AuthShell({
 
 export function PasswordNote() {
   return (
-    <div className="mt-5 rounded-[12px] bg-[#F3E9DC] px-4 py-3 text-[13px] text-[#5B452F]">
+    <div className="mt-6 rounded-[12px] bg-[#F3E9DC] px-4 py-3.5 text-[14px] leading-[1.5] text-[#4B2F13]">
       Ne partagez jamais votre mot de passe, même avec l’équipe SUNU MEUBLE.
     </div>
   )
@@ -183,18 +183,43 @@ export function PasswordInput({
   autoComplete: 'current-password' | 'new-password'
   placeholder?: string
 }) {
+  const [visible, setVisible] = useState(false)
   return (
-    <input
-      id={id}
-      type="password"
-      autoComplete={autoComplete}
-      value={value}
-      onChange={(e) => onChange(e.target.value)}
-      placeholder={placeholder ?? '••••••••'}
-      aria-invalid={invalid || undefined}
-      aria-describedby={invalid ? `${id}-error` : undefined}
-      className={`${inputClass} ${invalid ? 'border-[#B23A2B] focus:border-[#B23A2B]' : ''}`}
-    />
+    <div className="relative">
+      <input
+        id={id}
+        type={visible ? 'text' : 'password'}
+        autoComplete={autoComplete}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        placeholder={placeholder ?? '••••••••'}
+        aria-invalid={invalid || undefined}
+        aria-describedby={invalid ? `${id}-error` : undefined}
+        className={`${inputClass} pr-12 ${invalid ? 'border-[#B23A2B] focus:border-[#B23A2B]' : ''}`}
+      />
+      <button
+        type="button"
+        onClick={() => setVisible((v) => !v)}
+        aria-label={visible ? 'Masquer le mot de passe' : 'Afficher le mot de passe'}
+        aria-pressed={visible}
+        className="absolute right-2 top-1/2 flex h-9 w-9 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full text-[#7A6650] hover:text-[#4B2F13]"
+      >
+        {visible ? <EyeOff className="h-[20px] w-[20px]" /> : <Eye className="h-[20px] w-[20px]" />}
+      </button>
+    </div>
+  )
+}
+
+/** Case à cocher ocre (« Se souvenir de moi »). */
+export function CheckBox({ checked, onChange, children }: { checked: boolean; onChange: (v: boolean) => void; children: ReactNode }) {
+  return (
+    <label className="inline-flex cursor-pointer items-center gap-2.5 text-[14px] font-medium text-[#4B2F13]">
+      <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} className="peer sr-only" />
+      <span className="flex h-5 w-5 items-center justify-center rounded-[5px] border border-[#D9C6AC] bg-white text-white peer-checked:border-[#A5601A] peer-checked:bg-[#A5601A] peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-[#A5601A]">
+        {checked && <Check className="h-3.5 w-3.5" strokeWidth={3} />}
+      </span>
+      {children}
+    </label>
   )
 }
 
@@ -205,9 +230,9 @@ export function GoogleButton({ onClick }: { onClick: () => void }) {
     <button
       type="button"
       onClick={onClick}
-      className="inline-flex h-12 w-full cursor-pointer items-center justify-center gap-3 rounded-[10px] border border-[#E6DCCB] bg-white text-[14.5px] font-semibold text-[#2A1A0B] transition-colors hover:bg-[#FBF8F3]"
+      className="inline-flex h-[52px] w-full cursor-pointer items-center justify-center gap-3.5 rounded-[12px] border-[1.5px] border-[#D9C6AC] bg-white text-[16px] font-semibold text-[#2A1A0B] transition-colors hover:bg-[#FBF8F3]"
     >
-      <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true">
+      <svg width="22" height="22" viewBox="0 0 48 48" aria-hidden="true">
         <path
           fill="#EA4335"
           d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"
@@ -232,10 +257,10 @@ export function GoogleButton({ onClick }: { onClick: () => void }) {
 
 export function OrDivider() {
   return (
-    <div className="flex items-center gap-4 text-[12.5px] text-[#7A6650]" aria-hidden="true">
-      <span className="h-px flex-1 bg-[#E6DCCB]" />
+    <div className="flex items-center gap-4 text-[14px] text-[#7A6650]" aria-hidden="true">
+      <span className="h-px flex-1 bg-[#E4D6C2]" />
       ou
-      <span className="h-px flex-1 bg-[#E6DCCB]" />
+      <span className="h-px flex-1 bg-[#E4D6C2]" />
     </div>
   )
 }

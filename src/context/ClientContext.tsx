@@ -21,7 +21,8 @@ import {
 interface ClientContextValue {
   /** The signed-in client, or null. */
   client: ClientProfile | null
-  login: (phone: string, password: string) => Promise<AuthResult>
+  /** `remember` : « Se souvenir de moi » (reste connecté entre les visites). */
+  login: (phone: string, password: string, remember?: boolean) => Promise<AuthResult>
   /** "Continuer avec Google": the demonstration account. */
   loginWithGoogle: () => void
   /** The SMS code was right: create the account and sign in. */
@@ -47,15 +48,15 @@ export function ClientProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const value = useMemo<ClientContextValue>(() => {
-    function signIn(profile: ClientProfile) {
-      writeSession(profile.id)
+    function signIn(profile: ClientProfile, remember = true) {
+      writeSession(profile.id, remember)
       setClient(profile)
     }
     return {
       client,
-      async login(phone, password) {
+      async login(phone, password, remember = true) {
         const result = await checkClientLogin(phone, password)
-        if (result.ok) signIn(result.value)
+        if (result.ok) signIn(result.value, remember)
         return result
       },
       loginWithGoogle() {

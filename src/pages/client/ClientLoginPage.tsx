@@ -3,6 +3,7 @@ import { Link, Navigate, useLocation } from 'react-router-dom'
 import { useClient } from '../../context/ClientContext'
 import {
   AuthShell,
+  CheckBox,
   Field,
   GoogleButton,
   OrDivider,
@@ -26,6 +27,7 @@ export function ClientLoginPage() {
   const [phoneError, setPhoneError] = useState<string | null>(null)
   const [passwordError, setPasswordError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  const [seSouvenir, setSeSouvenir] = useState(true)
 
   // Already signed in: straight to where the client was going.
   if (client) return <Navigate to={destination} replace />
@@ -37,7 +39,7 @@ export function ClientLoginPage() {
     setPasswordError(!password ? 'Entrez votre mot de passe.' : null)
     if (!phone || !password) return
     setBusy(true)
-    const result = await login(phone, password)
+    const result = await login(phone, password, seSouvenir)
     setBusy(false)
     // Success: the client is now signed in and the page redirects (see above).
     if (!result.ok) {
@@ -75,7 +77,7 @@ export function ClientLoginPage() {
       <GoogleButton onClick={loginWithGoogle} />
       <OrDivider />
 
-      <form onSubmit={handleSubmit} noValidate className="space-y-4">
+      <form onSubmit={handleSubmit} noValidate className="space-y-5">
         <Field id="login-phone" label="Numéro de téléphone (+221)" error={phoneError}>
           <PhoneInput
             id="login-phone"
@@ -102,7 +104,10 @@ export function ClientLoginPage() {
           />
         </Field>
 
-        <div className="flex justify-end">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <CheckBox checked={seSouvenir} onChange={setSeSouvenir}>
+            Se souvenir de moi
+          </CheckBox>
           <Link to={link('/mot-de-passe-oublie')} className={linkButtonClass}>
             Mot de passe oublié ?
           </Link>

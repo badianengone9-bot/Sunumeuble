@@ -98,7 +98,8 @@ async function loadAccounts(): Promise<ClientAccount[]> {
 
 export function readSessionClient(): ClientProfile | null {
   try {
-    const id = window.localStorage.getItem(SESSION_KEY)
+    // « Se souvenir de moi » : localStorage ; sinon la session dure le temps de la visite.
+    const id = window.localStorage.getItem(SESSION_KEY) ?? window.sessionStorage.getItem(SESSION_KEY)
     if (!id) return null
     if (id === DEMO_CLIENT_ID) {
       const saved = readAccounts().find((a) => a.id === id)
@@ -111,10 +112,11 @@ export function readSessionClient(): ClientProfile | null {
   }
 }
 
-export function writeSession(id: string | null) {
+export function writeSession(id: string | null, remember = true) {
   try {
-    if (id) window.localStorage.setItem(SESSION_KEY, id)
-    else window.localStorage.removeItem(SESSION_KEY)
+    window.localStorage.removeItem(SESSION_KEY)
+    window.sessionStorage.removeItem(SESSION_KEY)
+    if (id) (remember ? window.localStorage : window.sessionStorage).setItem(SESSION_KEY, id)
   } catch {
     // ignore
   }
