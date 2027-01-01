@@ -141,6 +141,7 @@ export function RealisationsPage() {
             <Search className="pointer-events-none absolute left-4 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-[#7A6650]" />
             <input
               type="search"
+              autoFocus={searchParams.get('recherche') === '1'}
               value={query}
               onChange={(e) => handleQueryChange(e.target.value)}
               placeholder="Rechercher un meuble ou un menuisier"

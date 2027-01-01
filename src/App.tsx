@@ -4,6 +4,7 @@ import { OrdersProvider } from './context/OrdersContext'
 import { PublicationsProvider } from './context/PublicationsContext'
 import { Header } from './components/Header'
 import { Footer } from './components/Footer'
+import { FavoritesPage } from './pages/FavoritesPage'
 import { HomePage } from './pages/HomePage'
 import { RealisationsPage } from './pages/RealisationsPage'
 import { MenuisiersPage } from './pages/MenuisiersPage'
@@ -91,6 +92,7 @@ function AppLayout() {
           <Route path="/" element={<HomePage />} />
           <Route path="/realisations" element={<RealisationsPage />} />
           <Route path="/realisations/:productId" element={<RealisationsPage />} />
+          <Route path="/mes-favoris" element={<FavoritesPage />} />
           <Route path="/menuisiers" element={<MenuisiersPage />} />
           <Route path="/menuisiers/:artisanId" element={<MenuisiersPage />} />
           <Route
