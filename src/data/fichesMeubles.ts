@@ -40,8 +40,8 @@ export const FICHES: Record<string, FicheMeuble> = {
     montage: CHEZ_VOUS, entretien: SEC, modifiable: 'Dimensions, couleur, bois',
   },
   'table-basse-verre': {
-    matiere: 'Verre trempé', dimensions: '180 × 90 × 75 cm', l: 180, p: 90, h: 75,
-    mesures: [['Places', '6 personnes']],
+    matiere: 'Verre trempé', dimensions: '120 × 65 × 45 cm', l: 120, p: 65, h: 45,
+    mesures: [['Usage', 'Table basse de salon']],
     materiaux: [['Plateau', 'Verre trempé'], ['Piètement', 'Bois massif']],
     montage: 'Livrée montée', entretien: VERRE,
   },
@@ -88,8 +88,8 @@ export const FICHES: Record<string, FicheMeuble> = {
     montage: CHEZ_VOUS, entretien: TISSU,
   },
   'lit-bois-chevet': {
-    matiere: 'Iroko massif', dimensions: '90 × 190 cm', l: 100, p: 200, h: 100,
-    mesures: [['Couchage', '90 × 190 cm'], ['Matelas', 'Non compris']],
+    matiere: 'Iroko massif', dimensions: '180 × 200 cm', l: 196, p: 215, h: 100,
+    mesures: [['Couchage', '180 × 200 cm'], ['Matelas', 'Non compris']],
     materiaux: [['Bois', 'Iroko massif'], ['Finition', 'Vernis satiné']],
     montage: CHEZ_VOUS, entretien: SEC, modifiable: 'Dimensions, couleur, bois',
   },

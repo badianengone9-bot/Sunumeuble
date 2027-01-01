@@ -167,7 +167,7 @@ export const PRODUCTS: Product[] = [
     city: 'Pikine',
     image: prod03,
     material: 'Verre trempé',
-    dimensions: '180 × 90 × 75 cm',
+    dimensions: '120 × 65 × 45 cm',
     description:
       'Table basse sculpturale associant des pieds courbés finition noyer foncé et un double plateau en verre trempé.',
   },
@@ -299,7 +299,7 @@ export const PRODUCTS: Product[] = [
     city: 'Dakar',
     image: prod11,
     material: 'Iroko massif',
-    dimensions: '90 × 190 cm',
+    dimensions: '180 × 200 cm',
     description:
       'Ensemble lit en bois chaleureux avec bandeau lumineux indirect intégré à la tête de lit et deux tables de chevet assorties.',
   },
