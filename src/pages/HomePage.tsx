@@ -1,5 +1,4 @@
-import { useState } from 'react'
-import { ProductDetailModal } from '../components/ProductDetailModal'
+import { useNavigate } from 'react-router-dom'
 import { BanniereAccueil } from '../components/accueil/BanniereAccueil'
 import { BandeauCategories } from '../components/accueil/BandeauCategories'
 import { CarrouselCoupsDeCoeur } from '../components/accueil/CarrouselCoupsDeCoeur'
@@ -9,22 +8,20 @@ import {
   VousEtesMenuisier,
   VousNeTrouvezPas,
 } from '../components/accueil/SectionsAccueil'
-import type { Product } from '../types'
 
 /** Page d'accueil, d'après la maquette V2 « Accueil · Version C ». */
 export function HomePage() {
-  const [produitOuvert, setProduitOuvert] = useState<Product | null>(null)
+  const navigate = useNavigate()
 
   return (
     <>
       <BanniereAccueil />
       <BandeauCategories />
-      <CarrouselCoupsDeCoeur ouvrirProduit={setProduitOuvert} />
+      <CarrouselCoupsDeCoeur ouvrirProduit={(p) => navigate(`/realisations/${p.id}`)} />
       <ExplorerParCategorie />
       <SavoirFaire />
       <VousNeTrouvezPas />
       <VousEtesMenuisier />
-      <ProductDetailModal product={produitOuvert} onClose={() => setProduitOuvert(null)} />
     </>
   )
 }

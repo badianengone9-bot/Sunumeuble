@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useLocation } from 'react-router-dom'
 import { ArrowUp, Check, Mic, Minus, Sparkles, X } from 'lucide-react'
 import { useCatalog } from '../context/PublicationsContext'
 import { formatFcfa } from '../data/catalog'
@@ -139,7 +139,14 @@ function Avatar({ petit = false }: { petit?: boolean }) {
   )
 }
 
+/** Ouvre l'assistant, avec un début de question facultatif. */
+export function ouvrirAssistant(debut = '') {
+  window.dispatchEvent(new CustomEvent('sunu-assistant', { detail: debut }))
+}
+
 export function AssistantIA() {
+  // Sur la fiche meuble, la barre d'achat du téléphone occupe le bas de l'écran.
+  const surFiche = /^\/realisations\/[^/]+/.test(useLocation().pathname)
   const catalogue = useCatalog()
   const [ouvert, setOuvert] = useState(false)
   const [salut, setSalut] = useState(false)
@@ -170,6 +177,18 @@ export function AssistantIA() {
       /* rien */
     }
   }
+
+  // Ouverture depuis une page (ex. « Une question sur ce meuble ? ») avec une question déjà commencée.
+  useEffect(() => {
+    const ouvrir = (e: Event) => {
+      const debut = (e as CustomEvent<string>).detail
+      setOuvert(true)
+      setSalut(false)
+      if (debut) setTexte(debut)
+    }
+    window.addEventListener('sunu-assistant', ouvrir)
+    return () => window.removeEventListener('sunu-assistant', ouvrir)
+  }, [])
 
   useEffect(() => {
     fil.current?.scrollTo({ top: fil.current.scrollHeight, behavior: 'smooth' })
@@ -212,7 +231,7 @@ export function AssistantIA() {
   }
 
   return (
-    <div className="fixed bottom-4 right-4 z-50 flex flex-col items-end gap-3 sm:bottom-6 sm:right-6">
+    <div className={`fixed right-4 z-50 flex flex-col items-end gap-3 sm:right-6 ${surFiche ? 'bottom-[88px] lg:bottom-6' : 'bottom-4 sm:bottom-6'}`}>
       {ouvert && (
         <section
           role="dialog"

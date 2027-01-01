@@ -10,6 +10,7 @@ import { CartPage } from './pages/CartPage'
 import { CartCheckoutPage } from './pages/CartCheckoutPage'
 import { CartProvider } from './context/CartContext'
 import { HomePage } from './pages/HomePage'
+import { FicheMeublePage } from './pages/FicheMeublePage'
 import { RealisationsPage } from './pages/RealisationsPage'
 import { MenuisiersPage } from './pages/MenuisiersPage'
 import { CustomRequestPage } from './pages/CustomRequestPage'
@@ -46,11 +47,8 @@ function ScrollToTop() {
   const { pathname } = useLocation()
   const previous = useRef(pathname)
   useEffect(() => {
-    // Opening or closing a product sheet in the catalogue keeps the scroll position.
-    const inCatalogue = (p: string) => p.startsWith('/realisations')
-    const stay = inCatalogue(previous.current) && inCatalogue(pathname)
     previous.current = pathname
-    if (!stay) window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior })
+    window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior })
   }, [pathname])
   return null
 }
@@ -95,7 +93,7 @@ function AppLayout() {
         <Routes>
           <Route path="/" element={<HomePage />} />
           <Route path="/realisations" element={<RealisationsPage />} />
-          <Route path="/realisations/:productId" element={<RealisationsPage />} />
+          <Route path="/realisations/:productId" element={<FicheMeublePage />} />
           <Route path="/mes-favoris" element={<FavoritesPage />} />
           <Route path="/panier" element={<CartPage />} />
           <Route

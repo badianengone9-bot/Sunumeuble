@@ -1,17 +1,15 @@
-import { useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { useMemo } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
 import { Heart } from 'lucide-react'
 import { useCatalog } from '../context/PublicationsContext'
 import { ProductCard } from '../components/ProductCard'
-import { ProductDetailModal } from '../components/ProductDetailModal'
 import { useFavoris } from '../components/accueil/outils'
-import type { Product } from '../types'
 
 /** Les meubles que le client a mis en favoris (gardés sur cet appareil). */
 export function FavoritesPage() {
   const catalogue = useCatalog()
   const { favoris, basculer } = useFavoris()
-  const [ouvert, setOuvert] = useState<Product | null>(null)
+  const navigate = useNavigate()
   const meubles = useMemo(() => catalogue.filter((p) => favoris.includes(p.id)), [catalogue, favoris])
 
   return (
@@ -39,7 +37,7 @@ export function FavoritesPage() {
         <div className="mt-8 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
           {meubles.map((p) => (
             <div key={p.id} className="relative">
-              <ProductCard product={p} onSelect={setOuvert} animated />
+              <ProductCard product={p} onSelect={(p) => navigate(`/realisations/${p.id}`)} animated />
               <button
                 type="button"
                 onClick={() => basculer(p.id)}
@@ -52,7 +50,6 @@ export function FavoritesPage() {
           ))}
         </div>
       )}
-      <ProductDetailModal product={ouvert} onClose={() => setOuvert(null)} />
     </section>
   )
 }

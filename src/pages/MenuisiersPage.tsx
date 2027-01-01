@@ -1,5 +1,4 @@
-import { useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams } from 'react-router-dom'
 import {
   ArrowRight,
   ChevronRight,
@@ -11,16 +10,14 @@ import {
 import { useArtisans, useCatalog, usePublications } from '../context/PublicationsContext'
 import { ArtisanReviews } from '../components/ArtisanReviews'
 import { ProductCard } from '../components/ProductCard'
-import { ProductDetailModal } from '../components/ProductDetailModal'
-import type { Product } from '../types'
 import { NotFoundPage } from './NotFoundPage'
 
 export function MenuisiersPage() {
   const { artisanId } = useParams()
+  const navigate = useNavigate()
   const products = useCatalog()
   const allArtisans = useArtisans()
   const { reviews } = usePublications()
-  const [selectedProduct, setSelectedProduct] = useState<Product | null>(null)
 
   // /menuisiers/:artisanId shows a single workshop profile.
   const profile = artisanId ? allArtisans.find((a) => a.id === artisanId) : undefined
@@ -159,7 +156,7 @@ export function MenuisiersPage() {
                     <ProductCard
                       key={product.id}
                       product={product}
-                      onSelect={setSelectedProduct}
+                      onSelect={(p) => navigate(`/realisations/${p.id}`)}
                     />
                   ))}
                 </div>
@@ -176,10 +173,6 @@ export function MenuisiersPage() {
         })}
       </section>
 
-      <ProductDetailModal
-        product={selectedProduct}
-        onClose={() => setSelectedProduct(null)}
-      />
     </>
   )
 }

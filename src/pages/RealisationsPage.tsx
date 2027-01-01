@@ -1,10 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { Check, ChevronDown, ChevronRight, Hammer, Search, SlidersHorizontal, X } from 'lucide-react'
 import { useCatalog } from '../context/PublicationsContext'
 import { CATEGORIES } from '../data/catalog'
 import { CarteMeuble } from '../components/CarteMeuble'
-import { ProductDetailModal } from '../components/ProductDetailModal'
 import { useFavoris } from '../components/accueil/outils'
 import type { AvailabilityType, CategoryId, CouleurBois, Product } from '../types'
 
@@ -173,7 +172,6 @@ function Filtres({
 
 export function RealisationsPage() {
   const [searchParams, setSearchParams] = useSearchParams()
-  const { productId } = useParams()
   const navigate = useNavigate()
   const produits = useCatalog()
   const { favoris, basculer } = useFavoris()
@@ -217,14 +215,8 @@ export function RealisationsPage() {
     return () => document.removeEventListener('mousedown', fermer)
   }, [menuTri])
 
-  const produitOuvert = productId ? (produits.find((p) => p.id === productId) ?? null) : null
   const ouvrir = (p: Product) => {
-    const qs = searchParams.toString()
-    navigate(`/realisations/${p.id}${qs ? `?${qs}` : ''}`)
-  }
-  const fermer = () => {
-    const qs = searchParams.toString()
-    navigate(`/realisations${qs ? `?${qs}` : ''}`)
+    navigate(`/realisations/${p.id}`)
   }
 
   function changerRecherche(v: string) {
@@ -530,7 +522,6 @@ export function RealisationsPage() {
         </div>
       )}
 
-      <ProductDetailModal product={produitOuvert} onClose={fermer} />
     </>
   )
 }
