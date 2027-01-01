@@ -55,8 +55,15 @@ function Vignettes({
   choisir: (i: number) => void
   horizontal?: boolean
 }) {
+  // L'anneau glisse d'une vignette à l'autre (52 px + l'écart).
+  const pas = horizontal ? 52 + 16 : 52 + 27
   return (
-    <div className={`flex ${horizontal ? 'flex-row gap-4' : 'flex-col gap-[27px]'}`} role="tablist" aria-label="Meubles de la bannière">
+    <div className={`relative flex ${horizontal ? 'flex-row gap-4' : 'flex-col gap-[27px]'}`} role="tablist" aria-label="Meubles de la bannière">
+      <span
+        aria-hidden
+        className="pointer-events-none absolute left-0 top-0 h-[52px] w-[52px] rounded-full border-[1.5px] border-espresso transition-transform duration-[900ms] ease-in-out"
+        style={{ transform: horizontal ? `translateX(${actif * pas}px)` : `translateY(${actif * pas}px)` }}
+      />
       {MEUBLES_BANNIERE.map((m, i) => (
         <button
           key={m.id}
@@ -65,11 +72,13 @@ function Vignettes({
           aria-selected={i === actif}
           aria-label={m.alt}
           onClick={() => choisir(i)}
-          className={`flex h-[52px] w-[52px] items-center justify-center rounded-full border-[1.5px] transition-colors ${
-            i === actif ? 'border-espresso' : 'border-transparent'
-          }`}
+          className="flex h-[52px] w-[52px] items-center justify-center rounded-full"
         >
-          <span className="flex h-10 w-10 items-center justify-center overflow-hidden rounded-full bg-white">
+          <span
+            className={`flex h-10 w-10 items-center justify-center overflow-hidden rounded-full bg-white transition-transform duration-300 ${
+              i === actif ? 'scale-100' : 'scale-90 hover:scale-100'
+            }`}
+          >
             <img src={m.image} alt="" className="h-8 w-8 object-contain" />
           </span>
         </button>
@@ -206,42 +215,46 @@ export function BanniereAccueil() {
           {/* Ombre au sol */}
           <div
             aria-hidden
-            className="absolute rounded-[50%] bg-[#4B2F13]/20 blur-[14px] ease-in-out"
+            className="absolute left-[660px] top-[578px] h-[38px] w-[380px] rounded-[50%] bg-[#4B2F13]/20 blur-[14px]"
             style={{
-              left: pret ? 660 : 600,
-              top: pret ? 578 : 405,
-              width: pret ? 380 : 80,
-              height: pret ? 38 : 12,
-              transition: `all ${DUREE_ARRIVEE}ms ease-in-out`,
+              transform: pret ? 'none' : 'translate(-210px, -186px) scale(0.21, 0.32)',
+              transition: `transform ${DUREE_ARRIVEE}ms ease-in-out`,
             }}
           />
           {MEUBLES_BANNIERE.map((m, i) => {
             const [g, h, l, ht] = m.cadre
-            let style: React.CSSProperties
+            // Seules la position (transform) et l'opacité changent : l'animation reste fluide.
+            let transform: string
+            let opacity: number
             if (!pret) {
-              // Arrivée : le premier meuble, tout petit, au centre.
-              style = { left: 575, top: 290, width: 130, height: 136, opacity: i === 0 ? 1 : 0 }
+              // Arrivée : le premier meuble, tout petit, au centre de la scène.
+              const dx = 640 - (g + l / 2)
+              const dy = 358 - (h + ht / 2)
+              transform = `translate(${dx}px, ${dy}px) scale(${130 / l})`
+              opacity = i === 0 ? 1 : 0
             } else {
               const decalage = i === actif ? 0 : i === precedent ? -GLISSE : GLISSE
-              style = { left: g + decalage, top: h, width: l, height: ht, opacity: i === actif ? 1 : 0 }
+              transform = `translateX(${decalage}px)`
+              opacity = i === actif ? 1 : 0
             }
             const duree = precedent === null && i === actif ? DUREE_ARRIVEE : 900
-            const img = (
-              <img
-                src={m.image}
-                alt={i === actif ? m.alt : ''}
-                className="h-full w-full object-contain"
-                draggable={false}
-              />
-            )
-            const cls = 'absolute'
-            const s = { ...style, transition: `all ${duree}ms ease-in-out` }
+            const s = {
+              left: g,
+              top: h,
+              width: l,
+              height: ht,
+              transform,
+              opacity,
+              transition: `transform ${duree}ms ease-in-out, opacity ${duree}ms ease-in-out`,
+              willChange: 'transform, opacity',
+            } as React.CSSProperties
+            const img = <img src={m.image} alt={i === actif ? m.alt : ''} className="h-full w-full object-contain" draggable={false} />
             return m.produitId && i === actif ? (
-              <Link key={m.id} to={`/realisations/${m.produitId}`} className={cls} style={s}>
+              <Link key={m.id} to={`/realisations/${m.produitId}`} className="absolute" style={s}>
                 {img}
               </Link>
             ) : (
-              <div key={m.id} className={`${cls} pointer-events-none`} style={s} aria-hidden={i !== actif}>
+              <div key={m.id} className="pointer-events-none absolute" style={s} aria-hidden={i !== actif}>
                 {img}
               </div>
             )
