@@ -166,7 +166,6 @@ export function SavoirFaire() {
               }`}
             />
           ))}
-          <p className="absolute bottom-0 right-0 text-[11px] text-[#F3E9DC]/50">Illustrations générées par IA</p>
         </div>
         )}
       </div>
