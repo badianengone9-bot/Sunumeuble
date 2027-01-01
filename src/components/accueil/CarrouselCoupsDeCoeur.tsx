@@ -5,7 +5,7 @@ import { useCatalog } from '../../context/PublicationsContext'
 import { formatProductPrice } from '../../data/catalog'
 import { COUPS_DE_COEUR, COUP_DE_COEUR_DEPART } from '../../data/accueil'
 import type { Product } from '../../types'
-import { useFavoris, useLargeur, useMoinsDeMouvement } from './outils'
+import { useFavoris, useLargeur } from './outils'
 
 /** Position des cartes selon leur distance au centre (maquette « Carrousel en arc »). */
 const ARC = {
@@ -108,18 +108,16 @@ export function CarrouselCoupsDeCoeur({ ouvrirProduit }: { ouvrirProduit: (p: Pr
   )
   const n = produits.length
   const [centre, setCentre] = useState(Math.min(COUP_DE_COEUR_DEPART, Math.max(0, n - 1)))
-  const calme = useMoinsDeMouvement()
-  const [enPause, setEnPause] = useState(calme)
-  const [survol, setSurvol] = useState(false)
+  const [enPause, setEnPause] = useState(false)
   const { favoris, basculer } = useFavoris()
   const [zone, largeur] = useLargeur<HTMLDivElement>()
   const glisse = useRef<{ x: number; bouge: boolean } | null>(null)
 
   useEffect(() => {
-    if (enPause || survol || n < 2) return
+    if (enPause || n < 2) return
     const t = window.setTimeout(() => setCentre((c) => (c + 1) % n), DEFILEMENT)
     return () => window.clearTimeout(t)
-  }, [centre, enPause, survol, n])
+  }, [centre, enPause, n])
 
   if (n === 0) return null
 
@@ -145,8 +143,6 @@ export function CarrouselCoupsDeCoeur({ ouvrirProduit }: { ouvrirProduit: (p: Pr
       <div
         ref={zone}
         className="relative mx-auto mt-10 h-[390px] max-w-[1280px] sm:h-[460px] touch-pan-y select-none md:mt-14 md:h-[500px]"
-        onMouseEnter={() => setSurvol(true)}
-        onMouseLeave={() => setSurvol(false)}
         onPointerDown={(e) => {
           glisse.current = { x: e.clientX, bouge: false }
         }}

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { MEUBLES_BANNIERE, type MeubleBanniere } from '../../data/accueil'
-import { useLargeur, useMedia, useMoinsDeMouvement } from './outils'
+import { useLargeur, useMedia } from './outils'
 
 /** Scène de la maquette : 1280 × 720, panneau clair à partir de x = 946. */
 const SCENE_L = 1280
@@ -85,24 +85,18 @@ function Vignettes({
  */
 export function BanniereAccueil() {
   const grand = useMedia('(min-width: 1024px)')
-  const calme = useMoinsDeMouvement()
-  const [pret, setPret] = useState(calme)
+  const [pret, setPret] = useState(false)
   const [actif, setActif] = useState(0)
   const [precedent, setPrecedent] = useState<number | null>(null)
-  const [enPause, setEnPause] = useState(false)
   const [scene, largeur] = useLargeur<HTMLDivElement>()
 
   useEffect(() => {
-    if (calme) {
-      setPret(true)
-      return
-    }
     const t = window.setTimeout(() => setPret(true), ATTENTE_ARRIVEE)
     return () => window.clearTimeout(t)
-  }, [calme])
+  }, [])
 
   useEffect(() => {
-    if (!pret || enPause || calme || MEUBLES_BANNIERE.length < 2) return
+    if (!pret || MEUBLES_BANNIERE.length < 2) return
     const t = window.setTimeout(
       () => {
         setPrecedent(actif)
@@ -111,7 +105,7 @@ export function BanniereAccueil() {
       DUREE_PRODUIT + (precedent === null ? DUREE_ARRIVEE : 0),
     )
     return () => window.clearTimeout(t)
-  }, [pret, actif, enPause, calme, precedent])
+  }, [pret, actif, precedent])
 
   const choisir = (i: number) => {
     if (i === actif) return
@@ -127,8 +121,6 @@ export function BanniereAccueil() {
     return (
       <section
         className="relative overflow-hidden bg-[#EFE3D2]"
-        onMouseEnter={() => setEnPause(true)}
-        onMouseLeave={() => setEnPause(false)}
       >
         <div
           aria-hidden
@@ -191,8 +183,6 @@ export function BanniereAccueil() {
     <section
       className="relative overflow-hidden bg-[#EFE3D2]"
       style={{ height: SCENE_H * echelle }}
-      onMouseEnter={() => setEnPause(true)}
-      onMouseLeave={() => setEnPause(false)}
     >
       {/* Le panneau clair continue jusqu'au bord de l'écran sur les grands écrans. */}
       <div

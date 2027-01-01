@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Box, Camera, ChevronRight } from 'lucide-react'
 import { ETAPES_SAVOIR_FAIRE, TUILES_CATEGORIES } from '../../data/accueil'
-import { useMoinsDeMouvement } from './outils'
 
 /** Petit titre de section : surtitre ocre, titre en Playfair, phrase d'introduction. */
 function TitreSection({
@@ -70,15 +69,14 @@ export function ExplorerParCategorie() {
 
 /** « Du bois brut à votre salon » : les 3 étapes défilent en boucle. */
 export function SavoirFaire() {
-  const calme = useMoinsDeMouvement()
   const [etape, setEtape] = useState(0)
   const [choisie, setChoisie] = useState(false)
 
   useEffect(() => {
-    if (calme || choisie) return
+    if (choisie) return
     const t = window.setTimeout(() => setEtape((e) => (e + 1) % ETAPES_SAVOIR_FAIRE.length), ETAPES_SAVOIR_FAIRE[etape].duree)
     return () => window.clearTimeout(t)
-  }, [etape, calme, choisie])
+  }, [etape, choisie])
 
   // Après un clic, la boucle reprend au bout de quelques secondes.
   useEffect(() => {
