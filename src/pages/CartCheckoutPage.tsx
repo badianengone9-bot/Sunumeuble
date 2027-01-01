@@ -1,0 +1,282 @@
+import { useState } from 'react'
+import { Link, Navigate } from 'react-router-dom'
+import { ArrowLeft, Check } from 'lucide-react'
+import { formatFcfa } from '../data/catalog'
+import { useArtisans } from '../context/PublicationsContext'
+import { useOrders } from '../context/OrdersContext'
+import { usePanier } from '../context/CartContext'
+import { CheckoutHeader } from '../components/CheckoutHeader'
+import { PaymentMethodSelector } from '../components/PaymentMethodSelector'
+import { Header } from '../components/Header'
+import { useLignesPanier } from './CartPage'
+import type { OrderItem } from '../types'
+
+const champ =
+  'h-11 w-full rounded-[10px] border border-[#E6DCCB] px-3.5 text-[14px] text-espresso focus:border-ochre focus:outline-none'
+
+/** Commande de tout le panier : une adresse, un seul paiement, une commande par meuble. */
+export function CartCheckoutPage() {
+  const { detail, total, aujourdhui, reste } = useLignesPanier()
+  const { vider } = usePanier()
+  const { addOrder } = useOrders()
+  const artisans = useArtisans()
+  const [etape, setEtape] = useState<1 | 2 | 3>(1)
+  const [fullName, setFullName] = useState('Aïssatou Diallo')
+  const [phone, setPhone] = useState('77 000 00 02')
+  const [neighborhood, setNeighborhood] = useState('Mermoz, Dakar')
+  const [landmark, setLandmark] = useState('Près de la pharmacie, 2e rue à gauche')
+  const [paymentMethod, setPaymentMethod] = useState<'Wave' | 'Orange Money'>('Wave')
+  const [paymentPhone, setPaymentPhone] = useState(phone)
+  const [creees, setCreees] = useState<OrderItem[]>([])
+
+  if (etape !== 3 && detail.length === 0) return <Navigate to="/panier" replace />
+
+  const haut = () => window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior })
+
+  function payer(e: React.FormEvent) {
+    e.preventDefault()
+    const address = { fullName, phone, neighborhood, landmark }
+    const commandes = detail.map(({ produit, quantite, total: t, aujourdhui: a }) => {
+      const surCommande = produit.availability === 'sur-commande'
+      const artisan = artisans.find((x) => x.id === produit.artisanId)
+      return addOrder({
+        title: `${produit.title}${quantite > 1 ? ` × ${quantite}` : ''}${surCommande ? ' · sur commande' : ''}`,
+        artisanId: produit.artisanId,
+        artisanName: produit.artisanName,
+        artisanLocation: artisan?.shortLocation ?? produit.city,
+        artisanRating: artisan?.rating ?? 4.8,
+        artisanReviews: artisan?.reviewCount ?? 12,
+        artisanAvatar: artisan?.avatar,
+        city: produit.city,
+        totalPriceFcfa: t,
+        paidAmountFcfa: a,
+        leadTimeDays: surCommande ? (produit.leadTimeDays ?? 15) : undefined,
+        paymentMethod,
+        status: surCommande ? 'en-fabrication' : 'en-livraison',
+        type: surCommande ? 'sur-commande' : 'disponible',
+        image: produit.image,
+        deliveryAddress: address,
+      })
+    })
+    setCreees(commandes)
+    vider()
+    setEtape(3)
+    haut()
+  }
+
+  if (etape === 3) {
+    return (
+      <>
+        <Header />
+        <section className="mx-auto max-w-[760px] px-5 pb-24 pt-12 sm:px-8">
+          <div className="flex h-12 w-12 items-center justify-center rounded-full bg-[#EAF3EA] text-available">
+            <Check className="h-6 w-6" strokeWidth={2.5} />
+          </div>
+          <p className="mt-5 text-[12px] font-bold uppercase tracking-[0.09em] text-ochre">Paiement reçu</p>
+          <h1 className="mt-1.5 font-display text-[34px] font-bold leading-tight text-espresso sm:text-[42px]">
+            {creees.length > 1 ? `${creees.length} commandes confirmées !` : 'Commande confirmée !'}
+          </h1>
+          <p className="mt-2.5 text-[15px] leading-relaxed text-muted">
+            Chaque menuisier a reçu sa commande. Les meubles disponibles vous seront livrés dans 2 à 3 jours ; pour les
+            meubles sur commande, vous recevrez un SMS quand ils seront prêts.
+          </p>
+          <ul className="mt-7 divide-y divide-[#EFE6D8] rounded-[18px] border border-[#E6DCCB] bg-white">
+            {creees.map((o) => (
+              <li key={o.id} className="flex items-center gap-4 p-4">
+                {o.image && <img src={o.image} alt="" className="h-14 w-18 shrink-0 rounded-[10px] object-cover" />}
+                <div className="min-w-0 flex-1">
+                  <p className="text-[15px] font-bold text-espresso">{o.title}</p>
+                  <p className="text-[13px] text-muted">
+                    N° {o.id} · {o.artisanName} · {formatFcfa(o.paidAmountFcfa)} payés
+                  </p>
+                </div>
+                <Link to={`/mes-commandes/${o.id}`} className="shrink-0 text-[13.5px] font-semibold text-ochre hover:text-ochre-hover">
+                  Suivre
+                </Link>
+              </li>
+            ))}
+          </ul>
+          <div className="mt-7 flex flex-col justify-between gap-3 sm:flex-row">
+            <Link
+              to="/realisations"
+              className="inline-flex h-12 items-center justify-center rounded-[10px] border border-espresso bg-white px-7 text-[14.5px] font-semibold text-espresso hover:bg-sand"
+            >
+              Retour à la boutique
+            </Link>
+            <Link
+              to="/mes-commandes"
+              className="inline-flex h-12 items-center justify-center rounded-[10px] bg-ochre px-9 text-[14.5px] font-semibold text-white hover:bg-ochre-hover"
+            >
+              Voir mes commandes
+            </Link>
+          </div>
+        </section>
+      </>
+    )
+  }
+
+  return (
+    <>
+      <CheckoutHeader currentStep={etape} />
+      <section className="mx-auto max-w-[1160px] px-5 pb-20 pt-9 sm:px-8">
+        {etape === 1 ? (
+          <Link to="/panier" className="inline-flex items-center gap-1.5 text-[13.5px] font-semibold text-ochre hover:text-ochre-hover">
+            <ArrowLeft className="h-4 w-4" />
+            Retour au panier
+          </Link>
+        ) : (
+          <button
+            type="button"
+            onClick={() => setEtape(1)}
+            className="inline-flex items-center gap-1.5 text-[13.5px] font-semibold text-ochre hover:text-ochre-hover"
+          >
+            <ArrowLeft className="h-4 w-4" />
+            Retour à la livraison
+          </button>
+        )}
+        <p className="mt-5 text-[12px] font-bold uppercase tracking-[0.08em] text-ochre">Commande · étape {etape} sur 2</p>
+        <h1 className="mt-1.5 font-display text-[34px] font-bold leading-tight text-espresso sm:text-[44px]">
+          {etape === 1 ? 'Où livrer vos meubles ?' : 'Paiement sécurisé'}
+        </h1>
+        <p className="mt-2 text-[15px] text-muted">
+          {etape === 1
+            ? 'Chaque menuisier vous livre à cette adresse. Vos coordonnées restent privées.'
+            : 'Un seul paiement pour tout le panier, avec Wave ou Orange Money. SUNU MEUBLE garde votre argent jusqu’à la livraison.'}
+        </p>
+
+        <form
+          onSubmit={(e) => {
+            if (etape === 1) {
+              e.preventDefault()
+              setPaymentPhone(phone)
+              setEtape(2)
+              haut()
+            } else payer(e)
+          }}
+        >
+          <div className="mt-8 grid grid-cols-1 items-start gap-7 lg:grid-cols-12">
+            <div className="rounded-[20px] border border-[#E6DCCB] bg-white p-6 sm:p-8 lg:col-span-8">
+              {etape === 1 ? (
+                <div className="space-y-5">
+                  <h2 className="text-[19px] font-bold text-espresso">Vos coordonnées de livraison</h2>
+                  {[
+                    ['cp-nom', 'Nom complet', fullName, setFullName, 'text'],
+                    ['cp-tel', 'Numéro de téléphone (+221)', phone, setPhone, 'tel'],
+                    ['cp-quartier', 'Quartier', neighborhood, setNeighborhood, 'text'],
+                    ['cp-repere', 'Adresse ou point de repère', landmark, setLandmark, 'text'],
+                  ].map(([id, label, val, set, type]) => (
+                    <div key={id as string}>
+                      <label htmlFor={id as string} className="mb-1.5 block text-[13.5px] font-semibold text-espresso">
+                        {label as string}
+                      </label>
+                      <input
+                        id={id as string}
+                        type={type as string}
+                        required
+                        value={val as string}
+                        onChange={(e) => (set as (v: string) => void)(e.target.value)}
+                        className={champ}
+                      />
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="space-y-5">
+                  <h2 className="text-[19px] font-bold text-espresso">Choisissez Wave ou Orange Money</h2>
+                  <PaymentMethodSelector value={paymentMethod} onChange={setPaymentMethod} />
+                  <div>
+                    <label htmlFor="cp-paiement" className="mb-1.5 block text-[13.5px] font-semibold text-espresso">
+                      Numéro {paymentMethod}
+                    </label>
+                    <input
+                      id="cp-paiement"
+                      type="tel"
+                      required
+                      value={paymentPhone}
+                      onChange={(e) => setPaymentPhone(e.target.value)}
+                      className={champ}
+                    />
+                  </div>
+                  {reste > 0 && (
+                    <div className="rounded-[12px] bg-sand px-4 py-3 text-[13px] leading-relaxed text-[#5B452F]">
+                      Pour les meubles sur commande, vous payez 50 % aujourd’hui et le reste quand ils sont prêts, avant la
+                      livraison.
+                    </div>
+                  )}
+                  <div className="rounded-[12px] bg-[#EAF3EA] px-4 py-3 text-[13px] leading-relaxed text-[#2F6133]">
+                    Votre argent est bloqué sur SUNU MEUBLE et versé à chaque menuisier seulement quand vous confirmez sa
+                    livraison avec votre code. En cas de problème, vous êtes remboursé.
+                  </div>
+                </div>
+              )}
+            </div>
+
+            <aside className="rounded-[20px] border border-[#E6DCCB] bg-white p-6 lg:col-span-4">
+              <h2 className="text-[17px] font-bold text-espresso">Votre panier</h2>
+              <ul className="mt-4 space-y-3 border-b border-[#EFE6D8] pb-4">
+                {detail.map(({ produit, quantite, total: t }) => (
+                  <li key={produit.id} className="flex items-center gap-3">
+                    <img src={produit.image} alt="" className="h-12 w-16 shrink-0 rounded-[8px] object-cover" />
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-[14px] font-semibold text-espresso">
+                        {produit.title}
+                        {quantite > 1 ? ` × ${quantite}` : ''}
+                      </p>
+                      <p className="truncate text-[12px] text-muted">{produit.artisanName}</p>
+                    </div>
+                    <span className="text-[13.5px] font-semibold text-espresso tabular-nums">{formatFcfa(t)}</span>
+                  </li>
+                ))}
+              </ul>
+              <div className="mt-4 space-y-2.5 text-[13.5px]">
+                <div className="flex justify-between">
+                  <span className="text-muted">Total</span>
+                  <span className="font-semibold text-espresso tabular-nums">{formatFcfa(total)}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-muted">Livraison</span>
+                  <span className="font-semibold text-espresso">Incluse dans le prix</span>
+                </div>
+                <div className="flex justify-between pt-1">
+                  <span className="text-muted">À payer aujourd’hui</span>
+                  <span className="font-bold text-ochre tabular-nums">{formatFcfa(aujourdhui)}</span>
+                </div>
+                {reste > 0 && (
+                  <div className="flex justify-between">
+                    <span className="text-muted">Reste (meubles sur commande)</span>
+                    <span className="font-semibold text-espresso tabular-nums">{formatFcfa(reste)}</span>
+                  </div>
+                )}
+              </div>
+            </aside>
+          </div>
+
+          <div className="mt-8 flex flex-col-reverse justify-between gap-3 sm:flex-row">
+            {etape === 1 ? (
+              <Link
+                to="/panier"
+                className="inline-flex h-12 items-center justify-center rounded-[10px] border border-espresso bg-white px-10 text-[14.5px] font-semibold text-espresso hover:bg-sand"
+              >
+                Retour
+              </Link>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setEtape(1)}
+                className="inline-flex h-12 items-center justify-center rounded-[10px] border border-espresso bg-white px-10 text-[14.5px] font-semibold text-espresso hover:bg-sand"
+              >
+                Retour
+              </button>
+            )}
+            <button
+              type="submit"
+              className="inline-flex h-12 items-center justify-center rounded-[10px] bg-ochre px-10 text-[14.5px] font-semibold text-white hover:bg-ochre-hover"
+            >
+              {etape === 1 ? 'Continuer vers le paiement' : `Payer · ${formatFcfa(aujourdhui)}`}
+            </button>
+          </div>
+        </form>
+      </section>
+    </>
+  )
+}

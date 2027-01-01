@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom'
 import { MapPin, Ruler, ShieldCheck, Sparkles, X } from 'lucide-react'
 import { formatFcfa, formatProductPrice } from '../data/catalog'
 import { useArtisans } from '../context/PublicationsContext'
+import { usePanier } from '../context/CartContext'
 import type { Product } from '../types'
 
 interface ProductDetailModalProps {
@@ -11,6 +12,7 @@ interface ProductDetailModalProps {
 
 export function ProductDetailModal({ product, onClose }: ProductDetailModalProps) {
   const artisans = useArtisans()
+  const { ajouter } = usePanier()
   if (!product) return null
 
   const artisan = artisans.find((a) => a.id === product.artisanId)
@@ -24,11 +26,27 @@ export function ProductDetailModal({ product, onClose }: ProductDetailModalProps
       Demander un devis
     </Link>
   ) : (
-    <Link to={`/commander/${product.id}`} onClick={onClose} className={ctaClass}>
-      {isAvailable
-        ? `Commander · ${formatFcfa(product.priceFcfa)}`
-        : `Commander (acompte ${formatFcfa(deposit)})`}
-    </Link>
+    <div className="flex flex-col gap-2.5">
+      <button
+        type="button"
+        onClick={() => {
+          ajouter(product.id)
+          onClose()
+        }}
+        className={ctaClass}
+      >
+        Ajouter au panier
+      </button>
+      <Link
+        to={`/commander/${product.id}`}
+        onClick={onClose}
+        className="inline-flex h-12 w-full items-center justify-center rounded-[10px] border border-[#4B2F13] bg-white text-[15px] font-semibold text-[#4B2F13] transition-colors hover:bg-[#F3E9DC]"
+      >
+        {isAvailable
+          ? `Acheter maintenant · ${formatFcfa(product.priceFcfa)}`
+          : `Commander maintenant (acompte ${formatFcfa(deposit)})`}
+      </Link>
+    </div>
   )
 
   return (

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { usePanier } from '../../context/CartContext'
 import { ChevronLeft, ChevronRight, Heart, Pause, Play, ShoppingBag } from 'lucide-react'
 import { useCatalog } from '../../context/PublicationsContext'
 import { formatProductPrice } from '../../data/catalog'
@@ -32,18 +33,18 @@ function Carte({
   ouvrir: () => void
 }) {
   const navigate = useNavigate()
+  const { ajouter } = usePanier()
   const dispo = produit.availability === 'disponible'
   return (
     <article
-      className={`group relative w-[276px] overflow-hidden rounded-[18px] border border-[#EFE3D2] bg-white ${
-        auCentre ? 'shadow-[0_26px_46px_rgba(74,46,18,0.22)]' : ''
-      }`}
+      className="group relative w-[276px] overflow-hidden rounded-[18px] border border-[#EFE3D2] bg-white shadow-[0_26px_46px_rgba(74,46,18,0.18)]"
     >
       <div className="relative h-[220px] overflow-hidden bg-[#EFE3D2]">
         <img
           src={produit.image}
           alt={`${produit.title} réalisé par ${produit.artisanName}`}
           draggable={false}
+          decoding="async"
           className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.06]"
         />
         <span className="absolute left-3 top-3 inline-flex items-center gap-1.5 rounded-full bg-white/95 px-2.5 py-1 text-[12px] font-semibold text-espresso">
@@ -85,10 +86,11 @@ function Carte({
             type="button"
             onClick={(e) => {
               e.stopPropagation()
-              navigate(produit.priceOnQuote ? `/demande-sur-mesure?artisan=${produit.artisanId}` : `/commander/${produit.id}`)
+              if (produit.priceOnQuote) navigate(`/demande-sur-mesure?artisan=${produit.artisanId}`)
+              else ajouter(produit.id)
             }}
             tabIndex={auCentre ? 0 : -1}
-            aria-label={`Commander ${produit.title}`}
+            aria-label={`Ajouter ${produit.title} au panier`}
             className="relative z-10 flex h-10 w-10 items-center justify-center rounded-full bg-ochre text-white transition-colors hover:bg-ochre-hover"
           >
             <ShoppingBag className="h-[18px] w-[18px]" />
@@ -168,7 +170,7 @@ export function CarrouselCoupsDeCoeur({ ouvrirProduit }: { ouvrirProduit: (p: Pr
           return (
             <div
               key={p.id}
-              className="absolute left-1/2 top-0 transition-all duration-[600ms] ease-in-out"
+              className="absolute left-1/2 top-0 transition-[transform,opacity] duration-[600ms] ease-in-out will-change-transform"
               style={{
                 width: CARTE_L,
                 marginLeft: -CARTE_L / 2,

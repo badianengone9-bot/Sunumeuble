@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react'
 import { Link, NavLink, useLocation } from 'react-router-dom'
-import { Heart, Menu, Package, Search, User, X } from 'lucide-react'
+import { Heart, Menu, Search, ShoppingBag, User, X } from 'lucide-react'
 import logoSunuMeuble from '../assets/images/logo-sunu-meuble.png'
 import { useClient } from '../context/ClientContext'
 import { useMyOrders } from '../context/useMyOrders'
+import { usePanier } from '../context/CartContext'
 
 /** Liens de l'en-tête, d'après la maquette V2. */
 const NAV_LINKS = [
@@ -20,6 +21,7 @@ export function Header() {
   const [mobileOpen, setMobileOpen] = useState(false)
   const { client } = useClient()
   const commandes = useMyOrders()
+  const { nombre } = usePanier()
   const { pathname } = useLocation()
   // « Mes commandes » n'apparaît que quand le client a déjà une commande.
   const aDesCommandes = !!client && commandes.length > 0
@@ -59,14 +61,14 @@ export function Header() {
           <NavLink to="/mes-favoris" className={icone} aria-label="Mes favoris">
             <Heart className="h-[22px] w-[22px]" strokeWidth={1.8} />
           </NavLink>
-          {aDesCommandes && (
-            <NavLink to="/mes-commandes" className={icone} aria-label="Mes commandes">
-              <Package className="h-[22px] w-[22px]" strokeWidth={1.8} />
+          <NavLink to="/panier" className={icone} aria-label={nombre ? `Mon panier, ${nombre} meuble${nombre > 1 ? 's' : ''}` : 'Mon panier'}>
+            <ShoppingBag className="h-[22px] w-[22px]" strokeWidth={1.8} />
+            {nombre > 0 && (
               <span className="absolute right-1 top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-ochre px-1 text-[10px] font-semibold text-white">
-                {commandes.length}
+                {nombre}
               </span>
-            </NavLink>
-          )}
+            )}
+          </NavLink>
           <Link
             to={client ? '/mes-commandes' : '/connexion'}
             className={icone}

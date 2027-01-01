@@ -5,6 +5,9 @@ import { PublicationsProvider } from './context/PublicationsContext'
 import { Header } from './components/Header'
 import { Footer } from './components/Footer'
 import { FavoritesPage } from './pages/FavoritesPage'
+import { CartPage } from './pages/CartPage'
+import { CartCheckoutPage } from './pages/CartCheckoutPage'
+import { CartProvider } from './context/CartContext'
 import { HomePage } from './pages/HomePage'
 import { RealisationsPage } from './pages/RealisationsPage'
 import { MenuisiersPage } from './pages/MenuisiersPage'
@@ -93,6 +96,15 @@ function AppLayout() {
           <Route path="/realisations" element={<RealisationsPage />} />
           <Route path="/realisations/:productId" element={<RealisationsPage />} />
           <Route path="/mes-favoris" element={<FavoritesPage />} />
+          <Route path="/panier" element={<CartPage />} />
+          <Route
+            path="/commander/panier"
+            element={
+              <RequireClient purchase>
+                <CartCheckoutPage />
+              </RequireClient>
+            }
+          />
           <Route path="/menuisiers" element={<MenuisiersPage />} />
           <Route path="/menuisiers/:artisanId" element={<MenuisiersPage />} />
           <Route
@@ -203,8 +215,10 @@ export function App() {
           {/* Orders first: the carpenters' ratings come from the clients' reviews. */}
           <OrdersProvider>
             <PublicationsProvider>
-              <ScrollToTop />
-              <AppLayout />
+              <CartProvider>
+                <ScrollToTop />
+                <AppLayout />
+              </CartProvider>
             </PublicationsProvider>
           </OrdersProvider>
         </ClientProvider>
