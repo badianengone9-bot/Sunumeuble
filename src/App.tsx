@@ -4,6 +4,7 @@ import { OrdersProvider } from './context/OrdersContext'
 import { PublicationsProvider } from './context/PublicationsContext'
 import { Header } from './components/Header'
 import { Footer } from './components/Footer'
+import { AssistantIA } from './components/AssistantIA'
 import { FavoritesPage } from './pages/FavoritesPage'
 import { CartPage } from './pages/CartPage'
 import { CartCheckoutPage } from './pages/CartCheckoutPage'
@@ -200,6 +201,7 @@ function AppLayout() {
           <Route path="*" element={<NotFoundPage />} />
         </Routes>
       </main>
+      {!usesOwnHeader && !pathname.startsWith('/espace-menuisier') && <AssistantIA />}
       <Footer />
     </div>
   )
