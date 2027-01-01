@@ -118,7 +118,7 @@ export function OrdersPage() {
             to="/realisations"
             className="mt-5 inline-flex h-11 min-w-[162px] cursor-pointer items-center justify-center rounded-[10px] bg-[#A5601A] px-6 text-[14px] font-semibold text-white transition-colors hover:bg-[#8E5013]"
           >
-            Voir les réalisations
+            Découvrir la boutique
           </Link>
         </div>
       ) : (

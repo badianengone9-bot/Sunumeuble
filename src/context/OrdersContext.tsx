@@ -71,11 +71,16 @@ function refreshImage(order: OrderItem): OrderItem {
 function loadOrders(): OrderItem[] {
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY)
-    if (!raw) return INITIAL_ORDERS
+    // « Mes commandes » commence vide : on n'y voit que les vraies commandes du client.
+    if (!raw) return []
     const parsed = JSON.parse(raw)
-    return Array.isArray(parsed) ? (parsed as OrderItem[]).map(refreshImage) : INITIAL_ORDERS
+    // Les anciennes commandes d'exemple, gardées sur certains appareils, sont retirées.
+    const exemples = new Set(INITIAL_ORDERS.map((o) => o.id))
+    return Array.isArray(parsed)
+      ? (parsed as OrderItem[]).filter((o) => !exemples.has(o.id)).map(refreshImage)
+      : []
   } catch {
-    return INITIAL_ORDERS
+    return []
   }
 }
 
