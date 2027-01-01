@@ -34,15 +34,7 @@ export function Footer() {
                   to="/realisations"
                   className="transition-colors hover:text-[#C9822A]"
                 >
-                  Réalisations
-                </Link>
-              </li>
-              <li>
-                <Link
-                  to="/menuisiers"
-                  className="transition-colors hover:text-[#C9822A]"
-                >
-                  Menuisiers
+                  Boutique
                 </Link>
               </li>
               <li>

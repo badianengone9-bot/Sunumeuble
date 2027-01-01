@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useClient } from '../context/ClientContext'
 import { Link, Navigate } from 'react-router-dom'
 import { ArrowLeft, Check } from 'lucide-react'
 import { formatFcfa } from '../data/catalog'
@@ -12,7 +13,13 @@ import { useLignesPanier } from './CartPage'
 import type { OrderItem } from '../types'
 
 const champ =
-  'h-11 w-full rounded-[10px] border border-[#E6DCCB] px-3.5 text-[14px] text-espresso focus:border-ochre focus:outline-none'
+  'h-12 w-full rounded-[10px] border border-[#E0D2BE] bg-white px-4 text-[15px] text-espresso placeholder:text-[#A8977F] focus:border-ochre focus:outline-none focus:ring-2 focus:ring-ochre/20'
+
+/** « 770000002 » → « 77 000 00 02 ». */
+const espacerTel = (t: string) => {
+  const c = t.replace(/\D/g, '')
+  return c.length === 9 ? `${c.slice(0, 2)} ${c.slice(2, 5)} ${c.slice(5, 7)} ${c.slice(7)}` : t
+}
 
 /** Commande de tout le panier : une adresse, un seul paiement, une commande par meuble. */
 /** Texte de confirmation adapté à ce qui a été commandé (un ou plusieurs meubles, un ou plusieurs menuisiers). */
@@ -33,15 +40,17 @@ function messageConfirmation(creees: OrderItem[]): string {
 }
 
 export function CartCheckoutPage() {
-  const { detail, total, aujourdhui, reste } = useLignesPanier()
+  const { detail, aujourdhui, reste } = useLignesPanier()
   const { vider } = usePanier()
   const { addOrder } = useOrders()
   const artisans = useArtisans()
   const [etape, setEtape] = useState<1 | 2 | 3>(1)
-  const [fullName, setFullName] = useState('Aïssatou Diallo')
-  const [phone, setPhone] = useState('77 000 00 02')
-  const [neighborhood, setNeighborhood] = useState('Mermoz, Dakar')
-  const [landmark, setLandmark] = useState('Près de la pharmacie, 2e rue à gauche')
+  const { client } = useClient()
+  // Nom et numéro repris du compte ; le client les corrige s'il le faut.
+  const [fullName, setFullName] = useState(client?.name ?? '')
+  const [phone, setPhone] = useState(client?.phone ? espacerTel(client.phone) : '')
+  const [neighborhood, setNeighborhood] = useState('')
+  const [landmark, setLandmark] = useState('')
   const [paymentMethod, setPaymentMethod] = useState<'Wave' | 'Orange Money'>('Wave')
   const [paymentPhone, setPaymentPhone] = useState(phone)
   const [creees, setCreees] = useState<OrderItem[]>([])
@@ -134,6 +143,7 @@ export function CartCheckoutPage() {
   return (
     <>
       <CheckoutHeader currentStep={etape} />
+      <div className="bg-[#FAF6F0]">
       <section className="mx-auto max-w-[1160px] px-5 pb-20 pt-9 sm:px-8">
         {etape === 1 ? (
           <Link to="/panier" className="inline-flex items-center gap-1.5 text-[13.5px] font-semibold text-ochre hover:text-ochre-hover">
@@ -156,7 +166,7 @@ export function CartCheckoutPage() {
         </h1>
         <p className="mt-2 text-[15px] text-muted">
           {etape === 1
-            ? 'Chaque menuisier vous livre à cette adresse. Vos coordonnées restent privées.'
+            ? 'Chaque menuisier vous livre à l’adresse indiquée. Vos coordonnées restent privées.'
             : 'Un seul paiement pour tout le panier, avec Wave ou Orange Money. SUNU MEUBLE garde votre argent jusqu’à la livraison.'}
         </p>
 
@@ -170,31 +180,38 @@ export function CartCheckoutPage() {
             } else payer(e)
           }}
         >
-          <div className="mt-8 grid grid-cols-1 items-start gap-7 lg:grid-cols-12">
-            <div className="rounded-[20px] border border-[#E6DCCB] bg-white p-6 sm:p-8 lg:col-span-8">
+          <div className="mt-8 grid grid-cols-1 items-start gap-8 lg:grid-cols-[minmax(0,1fr)_380px]">
+            <div className="rounded-[20px] border border-[#EADFCF] bg-white p-6 sm:p-8">
               {etape === 1 ? (
-                <div className="space-y-5">
-                  <h2 className="text-[19px] font-bold text-espresso">Vos coordonnées de livraison</h2>
-                  {[
-                    ['cp-nom', 'Nom complet', fullName, setFullName, 'text'],
-                    ['cp-tel', 'Numéro de téléphone (+221)', phone, setPhone, 'tel'],
-                    ['cp-quartier', 'Quartier', neighborhood, setNeighborhood, 'text'],
-                    ['cp-repere', 'Adresse ou point de repère', landmark, setLandmark, 'text'],
-                  ].map(([id, label, val, set, type]) => (
-                    <div key={id as string}>
-                      <label htmlFor={id as string} className="mb-1.5 block text-[13.5px] font-semibold text-espresso">
-                        {label as string}
+                <div className="space-y-6">
+                  <h2 className="font-sans text-[20px] font-semibold text-espresso">Vos coordonnées de livraison</h2>
+                  {(
+                    [
+                      ['cp-nom', 'Nom complet', fullName, setFullName, 'text', 'Ex. : Aïssatou Diallo', 'name'],
+                      ['cp-tel', 'Numéro de téléphone (+221)', phone, setPhone, 'tel', 'Ex. : 77 000 00 00', 'tel-national'],
+                      ['cp-quartier', 'Quartier', neighborhood, setNeighborhood, 'text', 'Ex. : Mermoz, Dakar', 'address-level2'],
+                      ['cp-repere', 'Adresse ou point de repère', landmark, setLandmark, 'text', 'Ex. : près de la pharmacie', 'street-address'],
+                    ] as const
+                  ).map(([id, label, val, set, type, exemple, auto]) => (
+                    <div key={id}>
+                      <label htmlFor={id} className="mb-2 block text-[13.5px] font-semibold text-espresso">
+                        {label}
                       </label>
                       <input
-                        id={id as string}
-                        type={type as string}
+                        id={id}
+                        type={type}
                         required
-                        value={val as string}
-                        onChange={(e) => (set as (v: string) => void)(e.target.value)}
+                        autoComplete={auto}
+                        placeholder={exemple}
+                        value={val}
+                        onChange={(e) => set(e.target.value)}
                         className={champ}
                       />
                     </div>
                   ))}
+                  <p className="rounded-[10px] bg-[#F5E9DB] px-4 py-3 text-[14px] text-espresso">
+                    Chaque menuisier vous appelle avant de venir livrer son meuble.
+                  </p>
                 </div>
               ) : (
                 <div className="space-y-5">
@@ -227,43 +244,62 @@ export function CartCheckoutPage() {
               )}
             </div>
 
-            <aside className="rounded-[20px] border border-[#E6DCCB] bg-white p-6 lg:col-span-4">
-              <h2 className="text-[17px] font-bold text-espresso">Votre panier</h2>
-              <ul className="mt-4 space-y-3 border-b border-[#EFE6D8] pb-4">
-                {detail.map(({ produit, quantite, total: t }) => (
-                  <li key={produit.id} className="flex items-center gap-3">
-                    <img src={produit.image} alt="" className="h-12 w-16 shrink-0 rounded-[8px] object-cover" />
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-[14px] font-semibold text-espresso">
-                        {produit.title}
-                        {quantite > 1 ? ` × ${quantite}` : ''}
-                      </p>
-                      <p className="truncate text-[12px] text-muted">{produit.artisanName}</p>
-                    </div>
-                    <span className="text-[13.5px] font-semibold text-espresso tabular-nums">{formatFcfa(t)}</span>
-                  </li>
-                ))}
+            <aside className="rounded-[20px] border border-[#EADFCF] bg-white p-6 sm:p-8">
+              <h2 className="font-sans text-[18px] font-semibold text-espresso">Votre panier</h2>
+              <ul className="mt-4 space-y-3.5 border-y border-[#EFE6D8] py-4">
+                {detail.map(({ produit, quantite, total: t, aujourdhui: a }) => {
+                  const dispo = produit.availability === 'disponible'
+                  return (
+                    <li key={produit.id} className="flex items-center gap-3">
+                      <img src={produit.image} alt="" className="h-11 w-11 shrink-0 rounded-[8px] object-cover" />
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-[13px] font-semibold text-espresso">
+                          {produit.title}
+                          {quantite > 1 ? ` × ${quantite}` : ''}
+                        </p>
+                        <p className={`text-[12px] leading-tight ${dispo ? 'text-available' : 'text-order-text'}`}>
+                          {dispo ? 'Prêt à livrer' : `Sur commande · ${produit.leadTimeDays ?? 15} jours`}
+                        </p>
+                      </div>
+                      <span className="shrink-0 text-[13px] font-semibold text-espresso tabular-nums">
+                        {dispo ? formatFcfa(t) : `Acompte ${formatFcfa(a)}`}
+                      </span>
+                    </li>
+                  )
+                })}
               </ul>
-              <div className="mt-4 space-y-2.5 text-[13.5px]">
-                <div className="flex justify-between">
-                  <span className="text-muted">Total</span>
-                  <span className="font-semibold text-espresso tabular-nums">{formatFcfa(total)}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-muted">Livraison</span>
-                  <span className="font-semibold text-espresso">Incluse dans le prix</span>
-                </div>
-                <div className="flex justify-between pt-1">
-                  <span className="text-muted">À payer aujourd’hui</span>
-                  <span className="font-bold text-ochre tabular-nums">{formatFcfa(aujourdhui)}</span>
-                </div>
-                {reste > 0 && (
-                  <div className="flex justify-between">
-                    <span className="text-muted">Reste (meubles sur commande)</span>
-                    <span className="font-semibold text-espresso tabular-nums">{formatFcfa(reste)}</span>
+              <dl className="mt-4 space-y-2.5 text-[13px]">
+                {detail.some((l) => l.produit.availability === 'disponible') && (
+                  <div className="flex justify-between gap-3">
+                    <dt className="text-muted">Meubles prêts à livrer</dt>
+                    <dd className="whitespace-nowrap font-semibold text-espresso tabular-nums">
+                      {formatFcfa(detail.filter((l) => l.produit.availability === 'disponible').reduce((x, l) => x + l.total, 0))}
+                    </dd>
                   </div>
                 )}
-              </div>
+                {reste > 0 && (
+                  <div className="flex justify-between gap-3">
+                    <dt className="text-muted">Acompte sur commande (50&nbsp;%)</dt>
+                    <dd className="whitespace-nowrap font-semibold text-espresso tabular-nums">
+                      {formatFcfa(detail.filter((l) => l.produit.availability === 'sur-commande').reduce((x, l) => x + l.aujourdhui, 0))}
+                    </dd>
+                  </div>
+                )}
+                <div className="flex justify-between gap-3">
+                  <dt className="text-muted">Livraison</dt>
+                  <dd className="whitespace-nowrap font-semibold text-espresso">Incluse dans le prix</dd>
+                </div>
+                <div className="flex items-baseline justify-between gap-3 pt-1">
+                  <dt className="font-semibold text-espresso">À payer aujourd’hui</dt>
+                  <dd className="whitespace-nowrap text-[15px] font-bold text-ochre tabular-nums">{formatFcfa(aujourdhui)}</dd>
+                </div>
+                {reste > 0 && (
+                  <div className="flex justify-between gap-3">
+                    <dt className="text-muted">Reste à payer quand il est prêt</dt>
+                    <dd className="whitespace-nowrap text-muted tabular-nums">{formatFcfa(reste)}</dd>
+                  </div>
+                )}
+              </dl>
             </aside>
           </div>
 
@@ -271,7 +307,7 @@ export function CartCheckoutPage() {
             {etape === 1 ? (
               <Link
                 to="/panier"
-                className="inline-flex h-12 items-center justify-center rounded-[10px] border border-espresso bg-white px-10 text-[14.5px] font-semibold text-espresso hover:bg-sand"
+                className="inline-flex h-[52px] min-w-[180px] items-center justify-center rounded-[12px] border-[1.5px] border-espresso bg-white px-10 text-[15px] font-semibold text-espresso hover:bg-sand"
               >
                 Retour
               </Link>
@@ -279,20 +315,21 @@ export function CartCheckoutPage() {
               <button
                 type="button"
                 onClick={() => setEtape(1)}
-                className="inline-flex h-12 items-center justify-center rounded-[10px] border border-espresso bg-white px-10 text-[14.5px] font-semibold text-espresso hover:bg-sand"
+                className="inline-flex h-[52px] min-w-[180px] items-center justify-center rounded-[12px] border-[1.5px] border-espresso bg-white px-10 text-[15px] font-semibold text-espresso hover:bg-sand"
               >
                 Retour
               </button>
             )}
             <button
               type="submit"
-              className="inline-flex h-12 items-center justify-center rounded-[10px] bg-ochre px-10 text-[14.5px] font-semibold text-white hover:bg-ochre-hover"
+              className="inline-flex h-[52px] items-center justify-center rounded-[12px] bg-ochre px-8 text-[15px] font-semibold text-white hover:bg-ochre-hover"
             >
               {etape === 1 ? 'Continuer vers le paiement' : `Payer · ${formatFcfa(aujourdhui)}`}
             </button>
           </div>
         </form>
       </section>
+      </div>
     </>
   )
 }
