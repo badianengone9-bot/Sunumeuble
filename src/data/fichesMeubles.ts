@@ -27,6 +27,20 @@ const CHEZ_VOUS = 'Montage compris chez vous'
 const POSE = 'Pose comprise par le menuisier'
 
 export const FICHES: Record<string, FicheMeuble> = {
+  'chambre-bois-dore': {
+    matiere: 'Bois massif verni', dimensions: 'Lit 160 × 200 cm + armoire 3 portes', l: 160, p: 210, h: 130,
+    mesures: [['Composition', 'Lit, armoire 3 portes, 2 chevets, banc'], ['Armoire', '240 × 60 × 240 cm']],
+    materiaux: [['Bois', 'Bois massif'], ['Tête de lit', 'Capitonnée, tissu doré'], ['Finition', 'Vernis brillant, moulures dorées']],
+    montage: 'Monté chez vous par le menuisier', entretien: `${SEC} Dépoussiérer la tête de lit chaque semaine.`,
+    modifiable: 'Dimensions, couleur, nombre de portes',
+  },
+  'chambre-blanche': {
+    matiere: 'Bois laqué blanc', dimensions: 'Lit 160 × 200 cm + armoire 3 portes', l: 160, p: 210, h: 130,
+    mesures: [['Composition', 'Lit, armoire 3 portes, coiffeuse, 2 chevets'], ['Armoire', '240 × 60 × 240 cm']],
+    materiaux: [['Bois', 'Bois laqué'], ['Tête de lit', 'Capitonnée, similicuir blanc'], ['Finition', 'Laque brillante, éclairage LED']],
+    montage: 'Monté chez vous par le menuisier', entretien: `${SEC} Dépoussiérer la tête de lit chaque semaine.`,
+    modifiable: 'Dimensions, couleur, nombre de portes',
+  },
   'lit-capitonne-gris': {
     matiere: 'Iroko massif', dimensions: '160 × 200 cm', l: 176, p: 215, h: 120,
     mesures: [['Couchage', '160 × 200 cm'], ['Hauteur de la tête de lit', '120 cm'], ['Matelas', 'Non compris']],

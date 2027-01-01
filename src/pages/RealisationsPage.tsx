@@ -38,6 +38,7 @@ const TITRES: Partial<Record<CategoryId, [string, string, string, 'f' | 'm']>> =
   Salons: ['Les salons', 'Salons, canapés et fauteuils fabriqués par nos menuisiers.', 'salon', 'm'],
   Tables: ['Les tables', 'Tables à manger, tables basses, tables d’appoint et bureaux de nos menuisiers.', 'table', 'f'],
   Cuisines: ['Les cuisines', 'Cuisines fabriquées sur mesure par nos menuisiers.', 'cuisine', 'f'],
+  Chambres: ['Les chambres', 'Chambres à coucher complètes fabriquées par nos menuisiers.', 'chambre', 'f'],
   Portes: ['Les portes', 'Portes en bois fabriquées par nos menuisiers.', 'porte', 'f'],
 }
 

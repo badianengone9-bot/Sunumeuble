@@ -28,7 +28,8 @@ const PIECES = ['Chambre', 'Salon', 'Salle à manger', 'Cuisine']
 const CLE_SALUT = 'sunu-assistant-salut'
 
 const MOTS: [RegExp, FurnitureCategory][] = [
-  [/\blits?\b|chambre|matelas|t[eê]te de lit/, 'Lits'],
+  [/chambre/, 'Chambres'],
+  [/\blits?\b|matelas|t[eê]te de lit/, 'Lits'],
   [/armoire|placard|dressing|penderie|garde-robe/, 'Armoires'],
   [/salon|canap|fauteuil|sofa|table basse/, 'Salons'],
   [/\btables?\b|salle [àa] manger|chaise/, 'Tables'],
@@ -42,6 +43,7 @@ const NOM_CATEGORIE: Record<FurnitureCategory, [string, string]> = {
   Tables: ['tables', 'Voir toutes les tables'],
   Cuisines: ['cuisines', 'Voir les cuisines'],
   Portes: ['portes', 'Voir les portes'],
+  Chambres: ['chambres à coucher', 'Voir les chambres'],
 }
 
 /** Budget écrit en chiffres : « 200 000 », « 200000 fcfa », « 150k », « 200 mille ». */

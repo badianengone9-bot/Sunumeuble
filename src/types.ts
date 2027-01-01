@@ -6,6 +6,7 @@ export type CategoryId =
   | 'Salons'
   | 'Cuisines'
   | 'Portes'
+  | 'Chambres'
 
 export type FurnitureCategory = Exclude<CategoryId, 'Tout'>
 
@@ -61,6 +62,8 @@ export interface Product {
   description: string
   /** Teinte dominante, pour le filtre « Couleur du bois » de la boutique. */
   couleurBois?: CouleurBois
+  /** Vidéo du meuble filmée par le menuisier (dans /public/videos). */
+  video?: { src: string; poster: string; duree: string }
 }
 
 export type CouleurBois = 'bois-clair' | 'bois-moyen' | 'bois-fonce' | 'blanc' | 'noir'

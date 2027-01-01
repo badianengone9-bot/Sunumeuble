@@ -16,6 +16,8 @@ import prod09 from '../assets/images/prod-09-lit-blanc.webp'
 import prod10 from '../assets/images/prod-10-table-salle-manger.png'
 import prod11 from '../assets/images/prod-11-lit-bois.webp'
 import prod12 from '../assets/images/prod-12-armoire-bois.webp'
+import prod13 from '../assets/images/prod-13-chambre-doree.webp'
+import prod14 from '../assets/images/prod-14-chambre-blanche.webp'
 
 import type {
   Artisan,
@@ -38,6 +40,7 @@ export const CATEGORIES: CategoryId[] = [
   'Salons',
   'Cuisines',
   'Portes',
+  'Chambres',
 ]
 
 /** Furniture categories a carpenter can publish in (the catalogue filters). */
@@ -48,6 +51,7 @@ export const FURNITURE_CATEGORIES: FurnitureCategory[] = [
   'Salons',
   'Cuisines',
   'Portes',
+  'Chambres',
 ]
 
 /** Name shown on a furniture card, from its category. */
@@ -58,6 +62,7 @@ export const CATEGORY_SINGULAR: Record<FurnitureCategory, string> = {
   Salons: 'Salon',
   Cuisines: 'Cuisine',
   Portes: 'Porte',
+  Chambres: 'Chambre',
 }
 
 export const DAKAR_NEIGHBORHOODS = [
@@ -122,6 +127,41 @@ export const ARTISANS: Artisan[] = [
 ]
 
 export const PRODUCTS: Product[] = [
+  {
+    id: 'chambre-bois-dore',
+    couleurBois: 'bois-moyen',
+    title: 'Chambre à coucher bois doré',
+    category: 'Chambres',
+    availability: 'sur-commande',
+    leadTimeDays: 21,
+    priceFcfa: 950000,
+    artisanId: 'ibrahima-sarr',
+    artisanName: 'Ibrahima Sarr',
+    city: 'Rufisque',
+    image: prod13,
+    material: 'Bois massif verni',
+    dimensions: 'Lit 160 × 200 cm + armoire 3 portes',
+    description:
+      'Chambre complète en bois verni et moulures dorées : lit à tête capitonnée, armoire 3 portes avec miroir, 2 chevets et banc.',
+  },
+  {
+    id: 'chambre-blanche',
+    couleurBois: 'blanc',
+    title: 'Chambre à coucher blanche',
+    category: 'Chambres',
+    availability: 'sur-commande',
+    leadTimeDays: 21,
+    priceFcfa: 850000,
+    artisanId: 'ibrahima-sarr',
+    artisanName: 'Ibrahima Sarr',
+    city: 'Rufisque',
+    image: prod14,
+    material: 'Bois laqué blanc',
+    dimensions: 'Lit 160 × 200 cm + armoire 3 portes',
+    description:
+      'Chambre complète laquée blanche : lit à tête capitonnée, armoire 3 portes avec miroir et éclairage LED, coiffeuse et 2 chevets.',
+    video: { src: '/videos/chambre-blanche.mp4', poster: '/videos/chambre-blanche.jpg', duree: '0:22' },
+  },
   {
     id: 'lit-capitonne-gris',
     couleurBois: 'noir',

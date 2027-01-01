@@ -48,7 +48,10 @@ function fromProduct(product: Product): WorkshopPub {
   }
 }
 
-const INITIAL_PUBS: WorkshopPub[] = [fromProduct(PRODUCTS[0]), fromProduct(PRODUCTS[1])]
+// Les deux meubles publiés par l'atelier de démonstration (Cheikh Ibra Seye).
+const INITIAL_PUBS: WorkshopPub[] = ['lit-capitonne-gris', 'armoire-blanche-miroir'].map((id) =>
+  fromProduct(PRODUCTS.find((p) => p.id === id)!),
+)
 /** Catalogue items the workspace manages: hiding or deleting them hides them everywhere. */
 const MANAGED_CATALOG_IDS = new Set(INITIAL_PUBS.map((p) => p.id))
 

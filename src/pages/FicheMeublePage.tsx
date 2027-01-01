@@ -8,6 +8,7 @@ import {
   Hammer,
   Heart,
   Layers,
+  Play,
   MoveDiagonal,
   Sparkles,
   Truck,
@@ -76,6 +77,7 @@ export function FicheMeublePage() {
   const { favoris, basculer } = useFavoris()
   const [vue, setVue] = useState(0)
   const [agrandi, setAgrandi] = useState(false)
+  const [video, setVideo] = useState(false)
 
   const produit = catalogue.find((p) => p.id === productId)
 
@@ -179,6 +181,18 @@ export function FicheMeublePage() {
                 <Expand className="h-4 w-4" />
                 Cliquez pour agrandir
               </button>
+              {produit.video && (
+                <button
+                  type="button"
+                  onClick={() => setVideo(true)}
+                  className="absolute bottom-3.5 left-3.5 inline-flex items-center gap-2 rounded-full bg-white/95 py-1.5 pl-1.5 pr-4 text-[13.5px] font-semibold text-espresso shadow-sm hover:text-ochre"
+                >
+                  <span className="flex h-7 w-7 items-center justify-center rounded-full bg-ochre text-white">
+                    <Play className="h-3.5 w-3.5 fill-white" />
+                  </span>
+                  Voir la vidéo · {produit.video.duree}
+                </button>
+              )}
             </div>
             <div className="mt-3 grid grid-cols-3 gap-3">
               {VUES.map((_, i) => (
@@ -370,6 +384,40 @@ export function FicheMeublePage() {
           <Link to={`/demande-sur-mesure?artisan=${produit.artisanId}`} className="flex h-12 items-center justify-center rounded-[12px] bg-ochre text-[15px] font-semibold text-white">
             Demander un devis
           </Link>
+        </div>
+      )}
+
+      {video && produit.video && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={`Vidéo : ${produit.title}`}
+          className="fixed inset-0 z-[60] flex items-center justify-center bg-[#1E1207]/90 p-4"
+          onClick={() => setVideo(false)}
+          onKeyDown={(e) => e.key === 'Escape' && setVideo(false)}
+        >
+          <button
+            type="button"
+            onClick={() => setVideo(false)}
+            aria-label="Fermer la vidéo"
+            autoFocus
+            className="absolute right-4 top-4 flex h-11 w-11 items-center justify-center rounded-full bg-white/15 text-white hover:bg-white/25"
+          >
+            <X className="h-5 w-5" />
+          </button>
+          <div className="flex max-h-full flex-col items-center gap-3" onClick={(e) => e.stopPropagation()}>
+            <video
+              src={produit.video.src}
+              poster={produit.video.poster}
+              controls
+              autoPlay
+              playsInline
+              className="max-h-[80vh] w-auto max-w-full rounded-[14px] bg-black"
+            />
+            <p className="text-[14px] text-white/85">
+              {produit.title} · {produit.artisanName}
+            </p>
+          </div>
         </div>
       )}
 
