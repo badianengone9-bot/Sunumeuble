@@ -59,7 +59,11 @@ export interface Product {
   material: string
   dimensions: string
   description: string
+  /** Teinte dominante, pour le filtre « Couleur du bois » de la boutique. */
+  couleurBois?: CouleurBois
 }
+
+export type CouleurBois = 'bois-clair' | 'bois-moyen' | 'bois-fonce' | 'blanc' | 'noir'
 
 export type OrderStatus =
   | 'devis-en-attente'

@@ -124,6 +124,7 @@ export const ARTISANS: Artisan[] = [
 export const PRODUCTS: Product[] = [
   {
     id: 'lit-capitonne-gris',
+    couleurBois: 'noir',
     title: 'Lit',
     category: 'Lits',
     availability: 'disponible',
@@ -139,6 +140,7 @@ export const PRODUCTS: Product[] = [
   },
   {
     id: 'armoire-blanche-miroir',
+    couleurBois: 'blanc',
     title: 'Armoire',
     category: 'Armoires',
     availability: 'sur-commande',
@@ -155,6 +157,7 @@ export const PRODUCTS: Product[] = [
   },
   {
     id: 'table-basse-verre',
+    couleurBois: 'bois-fonce',
     title: 'Table',
     category: 'Tables',
     availability: 'disponible',
@@ -170,6 +173,7 @@ export const PRODUCTS: Product[] = [
   },
   {
     id: 'salon-bois-beige',
+    couleurBois: 'bois-moyen',
     title: 'Salon',
     category: 'Salons',
     availability: 'sur-commande',
@@ -186,6 +190,7 @@ export const PRODUCTS: Product[] = [
   },
   {
     id: 'cuisine-moderne',
+    couleurBois: 'noir',
     title: 'Cuisine',
     category: 'Cuisines',
     availability: 'sur-commande',
@@ -202,6 +207,7 @@ export const PRODUCTS: Product[] = [
   },
   {
     id: 'porte-bois-sculptee',
+    couleurBois: 'bois-fonce',
     title: 'Porte',
     category: 'Portes',
     availability: 'sur-commande',
@@ -218,6 +224,7 @@ export const PRODUCTS: Product[] = [
   },
   {
     id: 'lit-moderne-noir',
+    couleurBois: 'noir',
     title: 'Lit moderne',
     category: 'Lits',
     availability: 'disponible',
@@ -233,6 +240,7 @@ export const PRODUCTS: Product[] = [
   },
   {
     id: 'table-basse-ronde',
+    couleurBois: 'bois-fonce',
     title: 'Table basse',
     category: 'Tables',
     availability: 'disponible',
@@ -248,6 +256,7 @@ export const PRODUCTS: Product[] = [
   },
   {
     id: 'lit-blanc-design',
+    couleurBois: 'blanc',
     title: 'Lit',
     category: 'Lits',
     availability: 'disponible',
@@ -263,6 +272,7 @@ export const PRODUCTS: Product[] = [
   },
   {
     id: 'table-salle-manger',
+    couleurBois: 'bois-clair',
     title: 'Table',
     category: 'Tables',
     availability: 'disponible',
@@ -278,6 +288,7 @@ export const PRODUCTS: Product[] = [
   },
   {
     id: 'lit-bois-chevet',
+    couleurBois: 'bois-moyen',
     title: 'Lit',
     category: 'Lits',
     availability: 'sur-commande',
@@ -294,6 +305,7 @@ export const PRODUCTS: Product[] = [
   },
   {
     id: 'armoire-bois-moderne',
+    couleurBois: 'bois-moyen',
     title: 'Armoire',
     category: 'Armoires',
     availability: 'sur-commande',
