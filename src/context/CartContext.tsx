@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
-import { Toast } from '../components/Toast'
+import { FenetreAjoutPanier } from '../components/FenetreAjoutPanier'
 
 /** Un meuble du panier : la fiche du catalogue et le nombre voulu. */
 export interface LignePanier {
@@ -14,6 +14,8 @@ interface PanierValeur {
   ajouter: (productId: string) => void
   changerQuantite: (productId: string, quantite: number) => void
   retirer: (productId: string) => void
+  /** Remet une ligne retirée à sa place (bouton « Annuler »). */
+  restaurer: (ligne: LignePanier, position: number) => void
   vider: () => void
 }
 
@@ -33,7 +35,8 @@ function lire(): LignePanier[] {
 /** Panier gardé sur cet appareil, comme sur les sites de vente. */
 export function CartProvider({ children }: { children: ReactNode }) {
   const [lignes, setLignes] = useState<LignePanier[]>(lire)
-  const [message, setMessage] = useState<string | null>(null)
+  // Dernier ajout : le compteur relance la fenêtre si on ajoute deux fois le même meuble.
+  const [ajoute, setAjoute] = useState<{ id: string; n: number } | null>(null)
 
   useEffect(() => {
     try {
@@ -57,7 +60,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
         ? l.map((x) => (x.productId === productId ? { ...x, quantite: Math.min(QUANTITE_MAX, x.quantite + 1) } : x))
         : [...l, { productId, quantite: 1 }]
     })
-    setMessage('Ajouté au panier')
+    setAjoute((a) => ({ id: productId, n: (a?.n ?? 0) + 1 }))
   }, [])
 
   const changerQuantite = useCallback((productId: string, quantite: number) => {
@@ -69,17 +72,22 @@ export function CartProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const retirer = useCallback((productId: string) => setLignes((l) => l.filter((x) => x.productId !== productId)), [])
+  const restaurer = useCallback(
+    (ligne: LignePanier, position: number) =>
+      setLignes((l) => (l.some((x) => x.productId === ligne.productId) ? l : [...l.slice(0, position), ligne, ...l.slice(position)])),
+    [],
+  )
   const vider = useCallback(() => setLignes([]), [])
 
   const valeur = useMemo(
-    () => ({ lignes, nombre: lignes.reduce((n, x) => n + x.quantite, 0), ajouter, changerQuantite, retirer, vider }),
-    [lignes, ajouter, changerQuantite, retirer, vider],
+    () => ({ lignes, nombre: lignes.reduce((n, x) => n + x.quantite, 0), ajouter, changerQuantite, retirer, restaurer, vider }),
+    [lignes, ajouter, changerQuantite, retirer, restaurer, vider],
   )
 
   return (
     <PanierContext.Provider value={valeur}>
       {children}
-      {message && <Toast message={message} onDone={() => setMessage(null)} />}
+      {ajoute && <FenetreAjoutPanier key={ajoute.n} productId={ajoute.id} fermer={() => setAjoute(null)} />}
     </PanierContext.Provider>
   )
 }
