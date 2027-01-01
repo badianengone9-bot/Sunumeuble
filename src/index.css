@@ -62,3 +62,18 @@
     transform: none;
   }
 }
+
+/* Accueil : bandeau ocre qui fait défiler les catégories. */
+.bandeau-piste {
+  animation: bandeau-defile 14s linear infinite;
+}
+.bandeau-defilant:hover .bandeau-piste {
+  animation-play-state: paused;
+}
+@keyframes bandeau-defile {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .bandeau-piste { animation: none; }
+}

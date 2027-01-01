@@ -35,7 +35,7 @@ export function Header() {
         {/* Desktop navigation */}
         <nav
           aria-label="Navigation principale"
-          className="hidden items-center gap-7 lg:flex"
+          className="hidden items-center gap-7 xl:flex"
         >
           {NAV_LINKS.map((link) => (
             <NavLink
@@ -55,7 +55,7 @@ export function Header() {
           ))}
         </nav>
 
-        <div className="hidden lg:block">
+        <div className="hidden xl:block">
           <Link
             to="/espace-menuisier"
             className="inline-flex h-[46px] items-center justify-center rounded-[10px] bg-[#4B2F13] px-7 text-[14px] font-semibold text-white transition-colors hover:bg-[#3B240E]"
@@ -68,7 +68,7 @@ export function Header() {
         <button
           type="button"
           onClick={() => setMobileOpen((prev) => !prev)}
-          className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-[#E6DCCB] text-[#4B2F13] lg:hidden"
+          className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-[#E6DCCB] text-[#4B2F13] xl:hidden"
           aria-label={mobileOpen ? 'Fermer le menu' : 'Ouvrir le menu'}
           aria-expanded={mobileOpen}
         >
@@ -78,7 +78,7 @@ export function Header() {
 
       {/* Mobile drawer */}
       {mobileOpen && (
-        <div className="border-t border-[#EFE6D8] bg-white px-5 py-4 lg:hidden">
+        <div className="border-t border-[#EFE6D8] bg-white px-5 py-4 xl:hidden">
           <nav className="flex flex-col gap-1">
             {NAV_LINKS.map((link) => (
               <NavLink

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { ChevronRight, Search } from 'lucide-react'
 import { useCatalog } from '../context/PublicationsContext'
+import { CATEGORIES } from '../data/catalog'
 import { CategoryPills } from '../components/CategoryPills'
 import { ProductCard } from '../components/ProductCard'
 import { ProductDetailModal } from '../components/ProductDetailModal'
@@ -24,7 +25,10 @@ export function RealisationsPage() {
   const [query, setQuery] = useState(initialQuery)
   const [availabilityFilter, setAvailabilityFilter] =
     useState<FilterMode>(normalizedType)
-  const [selectedCategory, setSelectedCategory] = useState<CategoryId>('Tout')
+  const categorieDemandee = searchParams.get('categorie')
+  const [selectedCategory, setSelectedCategory] = useState<CategoryId>(
+    CATEGORIES.includes(categorieDemandee as CategoryId) ? (categorieDemandee as CategoryId) : 'Tout',
+  )
   // The open product lives in the URL (/realisations/:productId) so it can be shared.
   const selectedProduct = productId
     ? (products.find((p) => p.id === productId) ?? null)
@@ -44,6 +48,8 @@ export function RealisationsPage() {
     const paramQ = searchParams.get('q') ?? ''
     const paramType = searchParams.get('type')
     setQuery(paramQ)
+    const paramCategorie = searchParams.get('categorie')
+    if (CATEGORIES.includes(paramCategorie as CategoryId)) setSelectedCategory(paramCategorie as CategoryId)
     setAvailabilityFilter(
       paramType === 'disponible' || paramType === 'sur-commande'
         ? paramType
