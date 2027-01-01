@@ -100,6 +100,52 @@ function textureTrame(): THREE.CanvasTexture {
   return t
 }
 
+/** Porte laquée : arche allongée en creux, remplie de cannelures verticales. */
+function textureCannelure(): THREE.CanvasTexture {
+  const c = document.createElement('canvas')
+  c.width = 256
+  c.height = 1024
+  const g = c.getContext('2d')!
+  g.fillStyle = '#FFFFFF'
+  g.fillRect(0, 0, 256, 1024)
+  // Forme en « stade », décalée vers la gauche et coupée par le bord de la porte.
+  const cx = 96
+  const r = 120
+  const haut = 150
+  const bas = 874
+  g.save()
+  g.beginPath()
+  g.moveTo(cx - r, haut + r)
+  g.arc(cx, haut + r, r, Math.PI, 0)
+  g.lineTo(cx + r, bas - r)
+  g.arc(cx, bas - r, r, 0, Math.PI)
+  g.closePath()
+  g.clip()
+  g.fillStyle = '#E4E2DE'
+  g.fillRect(0, 0, 256, 1024)
+  for (let x = 0; x < 256; x += 12) {
+    const d = g.createLinearGradient(x, 0, x + 12, 0)
+    d.addColorStop(0, '#D2D0CB')
+    d.addColorStop(0.5, '#FFFFFF')
+    d.addColorStop(1, '#D2D0CB')
+    g.fillStyle = d
+    g.fillRect(x, 0, 12, 1024)
+  }
+  g.restore()
+  g.strokeStyle = '#C9C6C0'
+  g.lineWidth = 3
+  g.beginPath()
+  g.moveTo(cx - r, haut + r)
+  g.arc(cx, haut + r, r, Math.PI, 0)
+  g.lineTo(cx + r, bas - r)
+  g.arc(cx, bas - r, r, 0, Math.PI)
+  g.closePath()
+  g.stroke()
+  const t = new THREE.CanvasTexture(c)
+  t.colorSpace = THREE.SRGBColorSpace
+  return t
+}
+
 /** Grand carrelage beige poli, légèrement veiné, joints très fins. */
 function textureCarrelage(): THREE.CanvasTexture {
   const c = document.createElement('canvas')
@@ -532,6 +578,89 @@ function couvreLit(g: THREE.Group, mat: THREE.Material, l: number, z0: number, z
   g.add(m)
 }
 
+/** Forme de stade (rectangle aux bouts arrondis) centrée, pour les arches de portes. */
+function stade(l: number, h: number, r: number): THREE.Shape {
+  const f = new THREE.Shape()
+  const x = -l / 2
+  const y = -h / 2
+  f.moveTo(x + r, y)
+  f.lineTo(x + l - r, y)
+  f.quadraticCurveTo(x + l, y, x + l, y + r)
+  f.lineTo(x + l, y + h - r)
+  f.quadraticCurveTo(x + l, y + h, x + l - r, y + h)
+  f.lineTo(x + r, y + h)
+  f.quadraticCurveTo(x, y + h, x, y + h - r)
+  f.lineTo(x, y + r)
+  f.quadraticCurveTo(x, y, x + r, y)
+  return f
+}
+
+/** Armoire assortie à la chambre « bois doré » d'Ibrahima Sarr. */
+function armoireDoree(g: THREE.Group, m: Matieres, emprises: Emprise[]) {
+  const z = -1.72
+  const L = 2.3
+  const H = 2.1
+  const P = 0.62
+  const avant = z + P / 2
+  const yc = 0.1 + H / 2
+  bloc(g, L + 0.04, 0.1, P + 0.02, 0.01, m.boisFonce, 0, 0.05, z)
+  bloc(g, L, H, P, 0.01, m.bois, 0, yc, z)
+  // Corniche avec spots lumineux dorés.
+  bloc(g, L + 0.1, 0.12, P + 0.08, 0.012, m.bois, 0, 0.1 + H + 0.06, z + 0.02)
+  bloc(g, L + 0.1, 0.02, 0.02, 0.008, m.or, 0, 0.1 + H + 0.005, avant + 0.06, 2)
+  for (const x of [-1.0, -0.5, 0, 0.5, 1.0]) {
+    const spot = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.006, 20), m.led)
+    spot.position.set(x, 0.1 + H - 0.002, avant + 0.03)
+    g.add(spot)
+  }
+  const lumiere = new THREE.PointLight('#FFC070', 0.8, 2.2, 2)
+  lumiere.position.set(0, 0.1 + H - 0.15, avant + 0.3)
+  g.add(lumiere)
+  const panneau = L / 3
+  const verreFume = new THREE.MeshPhysicalMaterial({ color: '#5E6A78', roughness: 0.08, metalness: 0.2, clearcoat: 1, clearcoatRoughness: 0.05 })
+  const noir = new THREE.MeshStandardMaterial({ color: '#1E1A16', roughness: 0.4 })
+  const miroir = new THREE.MeshStandardMaterial({ color: '#F2F4F5', metalness: 1, roughness: 0.02, envMapIntensity: 1.4 })
+  for (const i of [0, 1, 2]) {
+    const x = -L / 2 + panneau * (i + 0.5)
+    // Chaque vantail coulissant, encadré d'un filet doré.
+    bloc(g, panneau - 0.01, H - 0.04, 0.03, 0.006, m.bois, x, yc, avant + 0.015 + (i === 1 ? -0.035 : 0), 2)
+    const zf = avant + 0.032 + (i === 1 ? -0.035 : 0)
+    filet(g, m.or, panneau - 0.06, H - 0.1, x, yc, zf, 0.016)
+    if (i === 1) {
+      // Miroir central.
+      const mi = new THREE.Mesh(new THREE.PlaneGeometry(panneau - 0.14, H - 0.2), miroir)
+      mi.position.set(x, yc, zf + 0.008)
+      g.add(mi)
+      continue
+    }
+    const sens = i === 0 ? 1 : -1
+    // Grande arche en verre fumé, cernée de noir, autour d'un médaillon en bois.
+    const anneau = stade(0.6, 1.55, 0.28)
+    anneau.holes.push(stade(0.47, 1.42, 0.21) as unknown as THREE.Path)
+    const geoAnneau = new THREE.ExtrudeGeometry(anneau, { depth: 0.012, bevelEnabled: false, curveSegments: 16 })
+    const ar = new THREE.Mesh(geoAnneau, verreFume)
+    ar.position.set(x + sens * 0.03, yc, zf)
+    g.add(ar)
+    const contour = new THREE.Shape()
+    contour.copy(stade(0.63, 1.58, 0.29))
+    contour.holes.push(stade(0.6, 1.55, 0.28) as unknown as THREE.Path)
+    const cn = new THREE.Mesh(new THREE.ExtrudeGeometry(contour, { depth: 0.014, bevelEnabled: false, curveSegments: 16 }), noir)
+    cn.position.set(x + sens * 0.03, yc, zf)
+    g.add(cn)
+    // Bandeau horizontal doré avec trois petits miroirs.
+    const yb = yc + 0.12
+    bloc(g, panneau - 0.1, 0.2, 0.02, 0.004, m.bois, x, yb, zf + 0.02, 2)
+    filet(g, m.or, panneau - 0.1, 0.2, x, yb, zf + 0.032, 0.014)
+    for (const k of [-1, 0, 1]) {
+      const carre = new THREE.Mesh(new THREE.PlaneGeometry(0.2, 0.13), k === 0 ? noir : miroir)
+      carre.position.set(x + k * 0.24, yb, zf + 0.032)
+      g.add(carre)
+      filet(g, m.or, 0.2, 0.13, x + k * 0.24, yb, zf + 0.036, 0.01)
+    }
+  }
+  emprises.push([L + 0.2, 0.8, 0, z])
+}
+
 /** Lit d'après la chambre « bois doré » réalisée par Ibrahima Sarr. */
 function litDore(g: THREE.Group, m: Matieres, emprises: Emprise[]) {
   const c = -0.3
@@ -676,6 +805,10 @@ function construire(modele: ModeleId, m: Matieres, variante?: string): { groupe:
     litDore(g, m, emprises)
     return { groupe: g, emprises }
   }
+  if (modele === 'armoire' && variante === 'dore') {
+    armoireDoree(g, m, emprises)
+    return { groupe: g, emprises }
+  }
   if (modele === 'lit' && variante === 'blanc') {
     litBlanc(g, m, emprises)
     return { groupe: g, emprises }
@@ -778,29 +911,85 @@ function construire(modele: ModeleId, m: Matieres, variante?: string): { groupe:
   }
 
   if (modele === 'armoire') {
-    const z = -1.74
-    const avant = z + 0.3
-    bloc(g, 1.56, 0.08, 0.56, 0.01, m.bois, 0, 0.04, z)
-    bloc(g, 1.6, 2.02, 0.6, 0.012, m.bois, 0, 1.09, z)
-    for (const [i, x] of [-0.528, 0, 0.528].entries()) {
-      bloc(g, 0.515, 1.94, 0.03, 0.006, m.couleur, x, 1.09, avant + 0.016, 2)
-      const xp = i === 0 ? x + 0.22 : i === 1 ? x - 0.21 : x - 0.21
-      const poignee = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.009, 0.46, 12), m.metal)
-      poignee.position.set(xp, 1.12, avant + 0.06)
-      poignee.castShadow = true
-      g.add(poignee)
-      for (const dy of [-0.2, 0.2]) {
-        const tige = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.04, 8), m.metal)
-        tige.rotation.x = Math.PI / 2
-        tige.position.set(xp, 1.12 + dy, avant + 0.04)
-        g.add(tige)
-      }
+    // Armoire six portes : quatre portes laquées à motif cannelé en arche,
+    // deux portes vitrées éclairées au centre, poignées et socle en bois.
+    const z = -1.72
+    const L = 2.2
+    const H = 2.12
+    const P = 0.6
+    const avant = z + P / 2
+    const porte = L / 6
+    bloc(g, L + 0.06, 0.08, P + 0.04, 0.01, m.bois, 0, 0.04, z)
+    const yc = 0.08 + H / 2
+    // Caisson ouvert devant (les portes le ferment), pour voir l'intérieur de la vitrine.
+    bloc(g, L, H, 0.02, 0.004, m.couleur, 0, yc, z - P / 2 + 0.01, 1)
+    for (const s of [-1, 1]) bloc(g, 0.025, H, P, 0.006, m.couleur, s * (L / 2 - 0.0125), yc, z, 2)
+    bloc(g, L, 0.025, P, 0.006, m.couleur, 0, 0.08 + H - 0.0125, z, 2)
+    bloc(g, L, 0.025, P, 0.004, m.couleur, 0, 0.0925, z, 1)
+    const motif = textureCannelure()
+    const motifMiroir = motif.clone()
+    motifMiroir.wrapS = THREE.RepeatWrapping
+    motifMiroir.repeat.x = -1
+    motifMiroir.offset.x = 1
+    motifMiroir.needsUpdate = true
+    const matPortes = [motif, motifMiroir].map(
+      (t) =>
+        new THREE.MeshPhysicalMaterial({
+          color: m.couleur.color,
+          map: t,
+          bumpMap: t,
+          bumpScale: 2,
+          roughness: 0.35,
+          clearcoat: 0.6,
+          clearcoatRoughness: 0.2,
+        }),
+    )
+    // Les portes laquées suivent la couleur choisie (voir teindre).
+    m.couleur.userData.suiveurs = matPortes
+    for (const i of [0, 1, 4, 5]) {
+      const x = -L / 2 + porte * (i + 0.5)
+      const face = new THREE.Mesh(new THREE.BoxGeometry(porte - 0.008, H - 0.02, 0.025), [
+        m.couleur, m.couleur, m.couleur, m.couleur, matPortes[i % 2], m.couleur,
+      ])
+      face.position.set(x, yc, avant + 0.013)
+      face.castShadow = face.receiveShadow = true
+      g.add(face)
     }
-    const panier = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.13, 0.2, 24), m.coussin)
-    panier.position.set(0.45, 2.2, z)
-    panier.castShadow = true
-    g.add(panier)
-    emprises.push([1.8, 0.8, 0, z])
+    // Poignées longues en bois, côte à côte au milieu de chaque paire.
+    for (const x of [-L / 2 + porte * 0.82, -L / 2 + porte * 1.18, L / 2 - porte * 1.18, L / 2 - porte * 0.82]) {
+      bloc(g, 0.022, 0.52, 0.025, 0.01, m.bois, x, yc - 0.02, avant + 0.04, 3)
+    }
+    // Vitrine centrale : intérieur en bois sombre, bande lumineuse et étagères.
+    const xv = 0
+    const lv = porte * 2
+    const fondSombre = new THREE.MeshStandardMaterial({ color: '#2B1C14', roughness: 0.55 })
+    bloc(g, lv - 0.02, H - 0.04, 0.02, 0.002, fondSombre, xv, yc, z - P / 2 + 0.03, 1)
+    for (const s of [-1, 1]) bloc(g, 0.015, H - 0.04, P - 0.06, 0.002, fondSombre, xv + s * (lv / 2 - 0.01), yc, z, 1)
+    for (const y of [0.55, 1.05, 1.55]) bloc(g, lv - 0.04, 0.02, P - 0.08, 0.004, m.bois, xv, y, z - 0.01, 2)
+    bloc(g, 0.018, H - 0.2, 0.01, 0.004, m.led, xv + lv * 0.18, yc, z - P / 2 + 0.05, 1)
+    const lueur = new THREE.PointLight('#FFB560', 0.9, 1.6, 2)
+    lueur.position.set(xv, yc + 0.4, z)
+    g.add(lueur)
+    const verre = new THREE.MeshPhysicalMaterial({
+      color: '#6F8391',
+      roughness: 0.04,
+      clearcoat: 1,
+      clearcoatRoughness: 0.02,
+      transparent: true,
+      opacity: 0.22,
+      envMapIntensity: 1.6,
+      depthWrite: false,
+    })
+    const cadre = new THREE.MeshStandardMaterial({ color: '#1C1E21', roughness: 0.35, metalness: 0.6 })
+    for (const s of [-1, 1]) {
+      const x = xv + (s * porte) / 2
+      const vitre = new THREE.Mesh(new THREE.PlaneGeometry(porte - 0.04, H - 0.06), verre)
+      vitre.position.set(x, yc, avant + 0.012)
+      g.add(vitre)
+      for (const dx of [-1, 1]) bloc(g, 0.016, H - 0.02, 0.028, 0.003, cadre, x + dx * (porte / 2 - 0.012), yc, avant + 0.013, 1)
+      for (const dy of [-1, 1]) bloc(g, porte - 0.01, 0.016, 0.028, 0.003, cadre, x, yc + dy * (H / 2 - 0.018), avant + 0.013, 1)
+    }
+    emprises.push([L + 0.2, 0.8, 0, z])
   }
 
   if (modele === 'table') {
@@ -884,7 +1073,7 @@ function construire(modele: ModeleId, m: Matieres, variante?: string): { groupe:
 const PLACES: Record<ModeleId, { x: number; z: number; centre: [number, number, number]; distance: number }> = {
   salon: { x: -2.0, z: 0.6, centre: [-2.0, 0.45, 0.6], distance: 4.2 },
   lit: { x: 1.9, z: -1.6, centre: [1.9, 0.75, -1.9], distance: 4.8 },
-  armoire: { x: -0.7, z: -0.93, centre: [-0.7, 1.1, -2.6], distance: 4.6 },
+  armoire: { x: -0.9, z: -0.93, centre: [-0.9, 1.1, -2.6], distance: 4.6 },
   table: { x: 1.9, z: 1.8, centre: [1.9, 0.3, 1.4], distance: 3.0 },
 }
 
@@ -1229,6 +1418,11 @@ function teindre(p: PieceConstruite, piece: PieceStudio) {
     c.bumpMap = null
   }
   c.needsUpdate = true
+  for (const suiveur of (c.userData.suiveurs ?? []) as THREE.MeshPhysicalMaterial[]) {
+    suiveur.color.set(piece.couleur === 'bois' ? piece.bois : piece.couleur)
+    suiveur.map = piece.couleur === 'bois' ? p.matieres.bois.map : suiveur.bumpMap
+    suiveur.needsUpdate = true
+  }
   const teinte = piece.couleur === 'bois' ? piece.bois : piece.couleur
   for (const t of p.tissus) {
     t.color.set(teinte)

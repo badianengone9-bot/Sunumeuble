@@ -98,10 +98,10 @@ export const MODELES: Modele[] = [
   },
   {
     id: 'armoire',
-    nom: 'Armoire trois portes',
+    nom: 'Armoire six portes avec vitrine',
     court: 'Armoire',
-    description: 'Caisson en bois massif, trois portes et poignées longues.',
-    dimensions: '160 × 210 × 60 cm',
+    description: 'Portes laquées à motif cannelé en arche, deux portes vitrées éclairées au centre, poignées et socle en bois.',
+    dimensions: '220 × 220 × 60 cm',
     partieCouleur: 'Couleur des portes',
     couleurBoisPossible: true,
   },
@@ -162,7 +162,8 @@ export interface ChoixPiece {
 }
 
 function nomPiece(c: ChoixPiece) {
-  return c.variante ? `${c.variante.nom} (modèle de ${c.variante.menuisier})` : c.modele.nom
+  if (!c.variante) return c.modele.nom
+  return c.variante.menuisier ? `${c.variante.nom} (modèle de ${c.variante.menuisier})` : c.variante.nom
 }
 
 function lignePiece(c: ChoixPiece) {
@@ -215,4 +216,33 @@ export function oublierCreation() {
   } catch {
     /* rien */
   }
+}
+
+/**
+ * L'armoire suit la chambre choisie pour le lit : armoire assortie à la chambre
+ * bois doré d'Ibrahima Sarr, ou armoire blanche six portes avec vitrine.
+ */
+export const ARMOIRE_SELON_CHAMBRE: Record<'dore' | 'blanc', Variante> = {
+  dore: {
+    id: 'dore',
+    nom: 'Armoire coulissante assortie à la chambre bois doré',
+    court: 'Assortie bois doré',
+    description: 'Trois vantaux coulissants : miroir au centre, arches en verre fumé, filets dorés et spots lumineux.',
+    dimensions: '230 × 220 × 62 cm',
+    menuisier: 'Ibrahima Sarr',
+    photo: '/3d/lit-dore-ibrahima.jpg',
+    boisVisible: true,
+    couleurDepart: 'blanc-casse',
+  },
+  blanc: {
+    id: 'blanc',
+    nom: 'Armoire six portes avec vitrine',
+    court: 'Blanche à vitrine',
+    description: 'Portes laquées à motif cannelé en arche, deux portes vitrées éclairées au centre, poignées et socle en bois.',
+    dimensions: '220 × 220 × 60 cm',
+    menuisier: '',
+    photo: '',
+    boisVisible: true,
+    couleurDepart: 'blanc-casse',
+  },
 }

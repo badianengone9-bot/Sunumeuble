@@ -10,6 +10,7 @@ import {
   couleursPour,
   garderCreation,
   messagePourEnsemble,
+  ARMOIRE_SELON_CHAMBRE,
   type ChoixPiece,
   type ModeleId,
   type Nuance,
@@ -34,7 +35,7 @@ const DEPART: Record<ModeleId, EtatPiece> = {
   salon: { actif: true, boisId: 'iroko', couleurId: 'ocre' },
   table: { actif: true, boisId: 'bois-rouge', couleurId: 'bois-naturel' },
   lit: { actif: true, boisId: 'iroko', couleurId: 'dore', varianteId: 'dore' },
-  armoire: { actif: false, boisId: 'chene-clair', couleurId: 'blanc-casse' },
+  armoire: { actif: true, boisId: 'iroko', couleurId: 'blanc-casse' },
 }
 
 function Pastille({
@@ -81,7 +82,11 @@ export function ConfigurateurPage() {
       MODELES.filter((m) => ensemble[m.id].actif).map((modele) => {
         const e = ensemble[modele.id]
         const couleurs = couleursPour(modele)
-        const variante = modele.variantes?.find((v) => v.id === e.varianteId) ?? modele.variantes?.[0]
+        // L'armoire suit la chambre choisie pour le lit.
+        const variante =
+          modele.id === 'armoire'
+            ? ARMOIRE_SELON_CHAMBRE[ensemble.lit.varianteId === 'blanc' ? 'blanc' : 'dore']
+            : (modele.variantes?.find((v) => v.id === e.varianteId) ?? modele.variantes?.[0])
         return {
           modele,
           bois: BOIS.find((b) => b.id === e.boisId)!,
