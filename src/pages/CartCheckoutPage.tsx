@@ -15,6 +15,23 @@ const champ =
   'h-11 w-full rounded-[10px] border border-[#E6DCCB] px-3.5 text-[14px] text-espresso focus:border-ochre focus:outline-none'
 
 /** Commande de tout le panier : une adresse, un seul paiement, une commande par meuble. */
+/** Texte de confirmation adapté à ce qui a été commandé (un ou plusieurs meubles, un ou plusieurs menuisiers). */
+function messageConfirmation(creees: OrderItem[]): string {
+  const menuisiers = [...new Set(creees.map((o) => o.artisanName))]
+  const plusieursMeubles = creees.length > 1
+  const qui =
+    menuisiers.length > 1
+      ? `Votre commande a été transmise à ${menuisiers.slice(0, -1).join(', ')} et ${menuisiers[menuisiers.length - 1]} : chacun prépare son meuble.`
+      : `${menuisiers[0]} a reçu votre commande.`
+  const dispo = creees.some((o) => o.type === 'disponible')
+  const surCommande = creees.some((o) => o.type === 'sur-commande')
+  const quand = [
+    dispo ? `${plusieursMeubles && surCommande ? 'Les meubles disponibles vous seront livrés' : plusieursMeubles ? 'Vos meubles vous seront livrés' : 'Votre meuble vous sera livré'} dans 2 à 3 jours.` : '',
+    surCommande ? `Vous recevrez un SMS quand ${plusieursMeubles && dispo ? 'les meubles sur commande seront prêts' : plusieursMeubles ? 'vos meubles seront prêts' : 'votre meuble sera prêt'}.` : '',
+  ]
+  return [qui, ...quand].filter(Boolean).join(' ')
+}
+
 export function CartCheckoutPage() {
   const { detail, total, aujourdhui, reste } = useLignesPanier()
   const { vider } = usePanier()
@@ -74,11 +91,10 @@ export function CartCheckoutPage() {
           </div>
           <p className="mt-5 text-[12px] font-bold uppercase tracking-[0.09em] text-ochre">Paiement reçu</p>
           <h1 className="mt-1.5 font-display text-[34px] font-bold leading-tight text-espresso sm:text-[42px]">
-            {creees.length > 1 ? `${creees.length} commandes confirmées !` : 'Commande confirmée !'}
+            Commande confirmée !
           </h1>
           <p className="mt-2.5 text-[15px] leading-relaxed text-muted">
-            Chaque menuisier a reçu sa commande. Les meubles disponibles vous seront livrés dans 2 à 3 jours ; pour les
-            meubles sur commande, vous recevrez un SMS quand ils seront prêts.
+            {messageConfirmation(creees)}
           </p>
           <ul className="mt-7 divide-y divide-[#EFE6D8] rounded-[18px] border border-[#E6DCCB] bg-white">
             {creees.map((o) => (
