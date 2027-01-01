@@ -24,6 +24,25 @@ export interface Modele {
   partieCouleur: string
   /** La couleur « Bois naturel » a-t-elle du sens sur ce modèle ? */
   couleurBoisPossible: boolean
+  /** Modèles réels proposés pour ce meuble (le premier est celui de départ). */
+  variantes?: Variante[]
+}
+
+/** Modèle réel d'un menuisier, reproduit en 3D d'après ses photos. */
+export interface Variante {
+  id: 'dore' | 'blanc'
+  nom: string
+  court: string
+  description: string
+  dimensions: string
+  /** Menuisier qui a réalisé le modèle d'origine. */
+  menuisier: string
+  /** Photo de la vraie réalisation (vignette). */
+  photo: string
+  /** Le choix du bois a-t-il un effet visible ? (non pour une structure laquée) */
+  boisVisible: boolean
+  /** Couleur proposée au départ pour ce modèle. */
+  couleurDepart: string
 }
 
 export interface Nuance {
@@ -48,8 +67,34 @@ export const MODELES: Modele[] = [
     court: 'Lit',
     description: 'Cadre en bois massif et tête de lit habillée de tissu.',
     dimensions: '160 × 200 cm',
-    partieCouleur: 'Couleur de la tête de lit',
+    partieCouleur: 'Couleur du capitonnage',
     couleurBoisPossible: false,
+    variantes: [
+      {
+        id: 'dore',
+        nom: 'Lit bois doré capitonné, avec banc et chevets',
+        court: 'Modèle bois doré',
+        description:
+          'Reproduit d’une vraie réalisation d’Ibrahima Sarr : grande tête de lit capitonnée en losanges, colonnes lumineuses, moulures dorées, banc assorti.',
+        dimensions: 'Lit 160 × 200 cm · tête de lit 230 × 140 cm · banc 120 × 45 cm',
+        menuisier: 'Ibrahima Sarr',
+        photo: '/3d/lit-dore-ibrahima.jpg',
+        boisVisible: true,
+        couleurDepart: 'dore',
+      },
+      {
+        id: 'blanc',
+        nom: 'Lit coffre laqué blanc, tête de lit capitonnée et mosaïque',
+        court: 'Modèle blanc',
+        description:
+          'Reproduit d’une vraie réalisation d’Ibrahima Sarr : lit coffre laqué, tête de lit en coussins capitonnés bordée de mosaïque, panneaux muraux avec appliques, chevets à tiroirs.',
+        dimensions: 'Lit 160 × 200 cm · tête de lit avec panneaux 260 × 150 cm',
+        menuisier: 'Ibrahima Sarr',
+        photo: '/3d/lit-blanc-ibrahima.jpg',
+        boisVisible: false,
+        couleurDepart: 'blanc-casse',
+      },
+    ],
   },
   {
     id: 'armoire',
@@ -62,11 +107,11 @@ export const MODELES: Modele[] = [
   },
   {
     id: 'table',
-    nom: 'Table à manger six places',
+    nom: 'Table basse en bois cintré et verre fumé',
     court: 'Table',
-    description: 'Plateau épais en bois massif sur quatre pieds.',
-    dimensions: '180 × 90 × 76 cm',
-    partieCouleur: 'Couleur des pieds',
+    description: 'Deux côtés en bois cintré en forme de S, plateau et tablette en verre fumé.',
+    dimensions: '130 × 65 × 44 cm',
+    partieCouleur: 'Couleur des côtés',
     couleurBoisPossible: true,
   },
 ]
@@ -84,6 +129,7 @@ export const COULEURS: Nuance[] = [
   { id: 'bois-naturel', nom: 'Bois naturel', couleur: 'bois' },
   { id: 'sable', nom: 'Sable', couleur: '#D8C6A6' },
   { id: 'ocre', nom: 'Ocre', couleur: '#C9822A' },
+  { id: 'dore', nom: 'Doré', couleur: '#B8913F' },
   { id: 'terracotta', nom: 'Terracotta', couleur: '#A9533A' },
   { id: 'vert-sauge', nom: 'Vert sauge', couleur: '#7D8C68' },
   { id: 'bleu-nuit', nom: 'Bleu nuit', couleur: '#2F3B52' },
@@ -92,7 +138,9 @@ export const COULEURS: Nuance[] = [
 ]
 
 export function couleursPour(modele: Modele): Nuance[] {
-  return COULEURS.filter((c) => c.id !== 'bois-naturel' || modele.couleurBoisPossible)
+  return COULEURS.filter(
+    (c) => (c.id !== 'bois-naturel' || modele.couleurBoisPossible) && (c.id !== 'dore' || !!modele.variantes),
+  )
 }
 
 /** Garde la création en cours le temps d'une connexion (le passage par la page de connexion recharge l'état). */
@@ -106,29 +154,35 @@ export interface CreationEnvoyee {
   enregistreeLe: number
 }
 
-export function messagePourMenuisier(modele: Modele, bois: Nuance, couleur: Nuance): string {
-  return [
-    `Création 3D : ${modele.nom}`,
-    `Bois : ${bois.nom}`,
-    `${modele.partieCouleur} : ${couleur.nom}`,
-    `Dimensions indicatives : ${modele.dimensions}`,
-    'Pouvez-vous me fabriquer ce meuble ?',
-  ].join(' · ')
-}
-
 export interface ChoixPiece {
   modele: Modele
   bois: Nuance
   couleur: Nuance
+  variante?: Variante
+}
+
+function nomPiece(c: ChoixPiece) {
+  return c.variante ? `${c.variante.nom} (modèle de ${c.variante.menuisier})` : c.modele.nom
+}
+
+function lignePiece(c: ChoixPiece) {
+  return [
+    nomPiece(c),
+    ...(c.variante && !c.variante.boisVisible ? [] : [`Bois : ${c.bois.nom}`]),
+    `${c.modele.partieCouleur} : ${c.couleur.nom}`,
+    c.variante?.dimensions ?? c.modele.dimensions,
+  ]
+}
+
+export function messagePourMenuisier(c: ChoixPiece): string {
+  const [nom, ...reste] = lignePiece(c)
+  return [`Création 3D : ${nom}`, ...reste.slice(0, -1), `Dimensions indicatives : ${reste[reste.length - 1]}`, 'Pouvez-vous me fabriquer ce meuble ?'].join(' · ')
 }
 
 /** Message unique pour tout l'ensemble : chaque meuble avec chacun de ses choix. */
 export function messagePourEnsemble(choix: ChoixPiece[]): string {
-  if (choix.length === 1) return messagePourMenuisier(choix[0].modele, choix[0].bois, choix[0].couleur)
-  const lignes = choix.map(
-    (c, i) =>
-      `${i + 1}) ${c.modele.nom} · Bois : ${c.bois.nom} · ${c.modele.partieCouleur} : ${c.couleur.nom} · ${c.modele.dimensions}`,
-  )
+  if (choix.length === 1) return messagePourMenuisier(choix[0])
+  const lignes = choix.map((c, i) => `${i + 1}) ${lignePiece(c).join(' · ')}`)
   return [`Ensemble créé en 3D (${choix.length} meubles) :`, ...lignes, 'Pouvez-vous me faire un devis pour tout l’ensemble ?'].join('\n')
 }
 

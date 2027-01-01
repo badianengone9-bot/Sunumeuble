@@ -26,12 +26,14 @@ interface EtatPiece {
   actif: boolean
   boisId: string
   couleurId: string
+  /** Modèle réel choisi, pour les meubles qui en proposent. */
+  varianteId?: string
 }
 
 const DEPART: Record<ModeleId, EtatPiece> = {
   salon: { actif: true, boisId: 'iroko', couleurId: 'ocre' },
-  table: { actif: true, boisId: 'iroko', couleurId: 'bois-naturel' },
-  lit: { actif: false, boisId: 'acajou', couleurId: 'sable' },
+  table: { actif: true, boisId: 'bois-rouge', couleurId: 'bois-naturel' },
+  lit: { actif: true, boisId: 'iroko', couleurId: 'dore', varianteId: 'dore' },
   armoire: { actif: false, boisId: 'chene-clair', couleurId: 'blanc-casse' },
 }
 
@@ -79,16 +81,18 @@ export function ConfigurateurPage() {
       MODELES.filter((m) => ensemble[m.id].actif).map((modele) => {
         const e = ensemble[modele.id]
         const couleurs = couleursPour(modele)
+        const variante = modele.variantes?.find((v) => v.id === e.varianteId) ?? modele.variantes?.[0]
         return {
           modele,
           bois: BOIS.find((b) => b.id === e.boisId)!,
           couleur: couleurs.find((c) => c.id === e.couleurId) ?? couleurs[0],
+          variante,
         }
       }),
     [ensemble],
   )
   const pieces: PieceStudio[] = useMemo(
-    () => choix.map((c) => ({ id: c.modele.id, bois: c.bois.couleur, couleur: c.couleur.couleur })),
+    () => choix.map((c) => ({ id: c.modele.id, bois: c.bois.couleur, couleur: c.couleur.couleur, variante: c.variante?.id })),
     [choix],
   )
   const enCours = choix.find((c) => c.modele.id === selection) ?? choix[0]
@@ -209,18 +213,54 @@ export function ConfigurateurPage() {
             <fieldset className="rounded-[20px] border border-[#E6DCCB] bg-white p-5">
               <legend className="sr-only">Personnaliser {enCours.modele.court}</legend>
               <p className="text-[15px] font-bold text-[#4B2F13]">2. Personnaliser : {enCours.modele.court}</p>
-              <p className="mt-3 text-[13.5px] font-semibold text-[#4B2F13]">Le bois</p>
-              <div className="mt-2 flex flex-wrap gap-2">
-                {BOIS.map((b) => (
-                  <Pastille
-                    key={b.id}
-                    nuance={b}
-                    bois={b.couleur}
-                    active={b.id === enCours.bois.id}
-                    onClick={() => changer(enCours.modele.id, { boisId: b.id })}
-                  />
-                ))}
-              </div>
+              {enCours.modele.variantes && (
+                <>
+                  <p className="mt-3 text-[13.5px] font-semibold text-[#4B2F13]">Le modèle</p>
+                  <p className="mt-0.5 text-[12.5px] text-[#7A6650]">Reproduits en 3D d’après de vraies réalisations de nos menuisiers.</p>
+                  <div className="mt-2 grid grid-cols-2 gap-2.5">
+                    {enCours.modele.variantes.map((v) => {
+                      const actif = v.id === enCours.variante?.id
+                      return (
+                        <button
+                          key={v.id}
+                          type="button"
+                          aria-pressed={actif}
+                          onClick={() => changer(enCours.modele.id, { varianteId: v.id, couleurId: v.couleurDepart })}
+                          className={`overflow-hidden rounded-[14px] border text-left transition-colors ${
+                            actif ? 'border-[#A5601A] bg-[#F6E7D1] ring-2 ring-[#A5601A]/30' : 'border-[#E6DCCB] bg-white hover:border-[#C9822A]'
+                          }`}
+                        >
+                          <img src={v.photo} alt={`Vraie réalisation : ${v.court}`} className="aspect-[4/3] w-full object-cover" loading="lazy" />
+                          <span className="block px-2.5 pb-2 pt-1.5">
+                            <span className="flex items-center gap-1 text-[13px] font-semibold text-[#4B2F13]">
+                              {v.court}
+                              {actif && <Check className="h-3.5 w-3.5 text-[#3F7D43]" strokeWidth={3} />}
+                            </span>
+                            <span className="block text-[11.5px] text-[#7A6650]">Réalisation de {v.menuisier}</span>
+                          </span>
+                        </button>
+                      )
+                    })}
+                  </div>
+                  {enCours.variante && <p className="mt-2 text-[12.5px] leading-relaxed text-[#6B543E]">{enCours.variante.description}</p>}
+                </>
+              )}
+              {(!enCours.variante || enCours.variante.boisVisible) && (
+                <>
+                  <p className="mt-4 text-[13.5px] font-semibold text-[#4B2F13]">Le bois</p>
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    {BOIS.map((b) => (
+                      <Pastille
+                        key={b.id}
+                        nuance={b}
+                        bois={b.couleur}
+                        active={b.id === enCours.bois.id}
+                        onClick={() => changer(enCours.modele.id, { boisId: b.id })}
+                      />
+                    ))}
+                  </div>
+                </>
+              )}
               <p className="mt-4 text-[13.5px] font-semibold text-[#4B2F13]">{enCours.modele.partieCouleur}</p>
               <div className="mt-2 flex flex-wrap gap-2">
                 {couleursPour(enCours.modele).map((c) => (
@@ -243,12 +283,12 @@ export function ConfigurateurPage() {
             <ul className="mt-3 space-y-2.5">
               {choix.map((c) => (
                 <li key={c.modele.id} className="text-[13.5px]">
-                  <span className="font-semibold text-[#4B2F13]">{c.modele.court}</span>
+                  <span className="font-semibold text-[#4B2F13]">{c.variante ? `${c.modele.court} · ${c.variante.court}` : c.modele.court}</span>
                   <span className="text-[#7A6650]">
                     {' '}
-                    · {c.bois.nom} · {c.couleur.nom}
+                    · {c.variante && !c.variante.boisVisible ? 'Laqué' : c.bois.nom} · {c.couleur.nom}
                   </span>
-                  <span className="block text-[12.5px] text-[#9D8A74]">{c.modele.dimensions}</span>
+                  <span className="block text-[12.5px] text-[#9D8A74]">{c.variante?.dimensions ?? c.modele.dimensions}</span>
                 </li>
               ))}
             </ul>

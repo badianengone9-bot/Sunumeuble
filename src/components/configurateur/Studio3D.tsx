@@ -5,6 +5,8 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import { EXRLoader } from 'three/examples/jsm/loaders/EXRLoader.js'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
+import { Reflector } from 'three/examples/jsm/objects/Reflector.js'
+import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import type { ModeleId } from '../../data/configurateur'
 
 export interface Studio3DHandle {
@@ -20,6 +22,8 @@ export interface PieceStudio {
   bois: string
   /** Couleur hexadécimale, ou « bois » pour reprendre l'essence choisie. */
   couleur: string
+  /** Modèle réel d'un menuisier (lit « dore » ou « blanc »). */
+  variante?: string
 }
 
 interface Props {
@@ -96,42 +100,75 @@ function textureTrame(): THREE.CanvasTexture {
   return t
 }
 
-/** Parquet clair du salon témoin. */
-function textureParquet(): THREE.CanvasTexture {
+/** Grand carrelage beige poli, légèrement veiné, joints très fins. */
+function textureCarrelage(): THREE.CanvasTexture {
   const c = document.createElement('canvas')
   c.width = c.height = 1024
   const g = c.getContext('2d')!
-  const lame = 128
-  for (let y = 0; y < c.height; y += lame) {
-    let x = -bruit(y) * 400
-    let i = 0
-    while (x < c.width) {
-      const long = 380 + bruit(y + i * 13) * 320
-      const teinte = 205 + bruit(y * 0.3 + i * 5.7) * 22
-      g.fillStyle = `rgb(${teinte},${teinte - 22},${teinte - 50})`
-      g.fillRect(x, y, long, lame)
-      for (let k = 0; k < 26; k++) {
-        const yy = y + bruit(k + i * 3 + y) * lame
-        g.strokeStyle = `rgba(120,85,50,${0.05 + bruit(k * 2.2 + i) * 0.07})`
-        g.lineWidth = 1 + bruit(k) * 2
+  for (let ty = 0; ty < 2; ty++) {
+    for (let tx = 0; tx < 2; tx++) {
+      const x0 = tx * 512
+      const y0 = ty * 512
+      const v = bruit(tx * 3.1 + ty * 7.3) * 8
+      g.fillStyle = `rgb(${214 + v},${201 + v},${180 + v})`
+      g.fillRect(x0, y0, 512, 512)
+      // Nuages doux du marbre.
+      for (let k = 0; k < 14; k++) {
+        const cx = x0 + bruit(k * 4.7 + tx * 11 + ty * 5) * 512
+        const cy = y0 + bruit(k * 2.3 + tx * 3 + ty * 17) * 512
+        const r = 60 + bruit(k * 9.1 + tx) * 140
+        const d = g.createRadialGradient(cx, cy, 0, cx, cy, r)
+        const a = 0.05 + bruit(k * 1.3 + ty) * 0.06
+        d.addColorStop(0, `rgba(205,188,165,${a})`)
+        d.addColorStop(1, 'rgba(205,188,165,0)')
+        g.fillStyle = d
+        g.fillRect(x0, y0, 512, 512)
+      }
+      // Veines fines.
+      g.save()
+      g.beginPath()
+      g.rect(x0, y0, 512, 512)
+      g.clip()
+      for (let k = 0; k < 4; k++) {
+        g.strokeStyle = `rgba(185,165,140,${0.12 + bruit(k + tx * 2 + ty) * 0.12})`
+        g.lineWidth = 1 + bruit(k * 3.3) * 1.5
         g.beginPath()
-        g.moveTo(x, yy)
-        g.bezierCurveTo(x + long * 0.3, yy + 4, x + long * 0.6, yy - 4, x + long, yy)
+        let x = x0 + bruit(k * 5.1 + tx + ty * 3) * 512
+        let y = y0
+        g.moveTo(x, y)
+        while (y < y0 + 512) {
+          x += (bruit(x * 0.07 + y * 0.03) - 0.5) * 40
+          y += 20
+          g.lineTo(x, y)
+        }
         g.stroke()
       }
-      g.fillStyle = 'rgba(90,60,30,0.35)'
-      g.fillRect(x, y, 2, lame)
-      x += long
-      i++
+      g.restore()
+      // Joint.
+      g.fillStyle = 'rgba(170,150,125,0.55)'
+      g.fillRect(x0, y0, 512, 2)
+      g.fillRect(x0, y0, 2, 512)
     }
-    g.fillStyle = 'rgba(90,60,30,0.3)'
-    g.fillRect(0, y, c.width, 2)
   }
   const t = new THREE.CanvasTexture(c)
   t.colorSpace = THREE.SRGBColorSpace
   t.wrapS = t.wrapT = THREE.RepeatWrapping
-  t.repeat.set(3, 3)
   return t
+}
+
+/** Bande de lumière chaude du faux-plafond, qui se fond dans le mur. */
+function textureHalo(): THREE.CanvasTexture {
+  const c = document.createElement('canvas')
+  c.width = 8
+  c.height = 256
+  const g = c.getContext('2d')!
+  const d = g.createLinearGradient(0, 0, 0, 256)
+  d.addColorStop(0, 'rgba(255,205,135,0.6)')
+  d.addColorStop(0.25, 'rgba(255,215,160,0.22)')
+  d.addColorStop(1, 'rgba(255,225,180,0)')
+  g.fillStyle = d
+  g.fillRect(0, 0, 8, 256)
+  return new THREE.CanvasTexture(c)
 }
 
 /** Tableau abstrait original, accroché au mur. */
@@ -140,21 +177,146 @@ function textureTableau(): THREE.CanvasTexture {
   c.width = 360
   c.height = 450
   const g = c.getContext('2d')!
-  g.fillStyle = '#EFE5D3'
+  g.fillStyle = '#F1ECE3'
   g.fillRect(0, 0, 360, 450)
-  g.fillStyle = '#C9822A'
+  g.fillStyle = '#D8CBB5'
   g.beginPath()
-  g.arc(150, 190, 95, 0, Math.PI * 2)
+  g.ellipse(170, 210, 110, 150, 0, 0, Math.PI * 2)
   g.fill()
-  g.fillStyle = '#4B2F13'
-  g.fillRect(170, 250, 130, 140)
-  g.strokeStyle = '#7D8C68'
-  g.lineWidth = 14
+  g.fillStyle = '#4E5A45'
   g.beginPath()
-  g.arc(250, 150, 60, Math.PI, Math.PI * 2)
-  g.stroke()
+  g.ellipse(140, 260, 70, 95, 0.3, 0, Math.PI * 2)
+  g.fill()
+  g.fillStyle = '#B9A487'
+  g.beginPath()
+  g.arc(235, 150, 48, 0, Math.PI * 2)
+  g.fill()
+  g.fillStyle = '#2E2E2A'
+  g.fillRect(205, 300, 46, 90)
   const t = new THREE.CanvasTexture(c)
   t.colorSpace = THREE.SRGBColorSpace
+  return t
+}
+
+/** Capitonnage en losanges avec boutons : clair sur les bombés, sombre dans les plis. */
+function textureCapiton(): THREE.CanvasTexture {
+  const c = document.createElement('canvas')
+  c.width = c.height = 512
+  const g = c.getContext('2d')!
+  const img = g.createImageData(512, 512)
+  const pas = 128
+  for (let y = 0; y < 512; y++) {
+    for (let x = 0; x < 512; x++) {
+      const u = (x + y) / pas
+      const v = (x - y + 512) / pas
+      const fu = u - Math.floor(u)
+      const fv = v - Math.floor(v)
+      const d = Math.min(fu, 1 - fu, fv, 1 - fv)
+      const bombe = Math.sin(Math.min(1, d / 0.5) * Math.PI * 0.5)
+      // Bouton au croisement des plis.
+      const du = Math.min(fu, 1 - fu)
+      const dv = Math.min(fv, 1 - fv)
+      const bouton = Math.hypot(du, dv) < 0.06 ? 0.55 : 1
+      const pli = Math.exp(-Math.pow(d / 0.025, 2)) * 0.35
+      const grain = (bruit(x * 1.37 + y * 7.1) - 0.5) * 0.05
+      const val = (0.64 + bombe * 0.36 - pli * 0.8 + grain) * (bouton < 1 ? 0.7 : 1)
+      const k = (y * 512 + x) * 4
+      img.data[k] = img.data[k + 1] = img.data[k + 2] = Math.max(0, Math.min(255, val * 255))
+      img.data[k + 3] = 255
+    }
+  }
+  g.putImageData(img, 0, 0)
+  const t = new THREE.CanvasTexture(c)
+  t.colorSpace = THREE.SRGBColorSpace
+  t.wrapS = t.wrapT = THREE.RepeatWrapping
+  return t
+}
+
+/** Mosaïque de petits carreaux argentés et blancs (bordure de la tête de lit). */
+function textureMosaique(): THREE.CanvasTexture {
+  const c = document.createElement('canvas')
+  c.width = c.height = 256
+  const g = c.getContext('2d')!
+  g.fillStyle = '#5E5A55'
+  g.fillRect(0, 0, 256, 256)
+  const p = 16
+  for (let y = 0; y < 256; y += p) {
+    for (let x = 0; x < 256; x += p) {
+      const r = bruit(x * 0.37 + y * 1.91)
+      const t = r < 0.3 ? 250 : r < 0.55 ? 205 : r < 0.8 ? 160 : 110
+      g.fillStyle = `rgb(${t},${t},${t - 4})`
+      // Motif en grecque : certains carreaux en deux demi-lames.
+      if (r > 0.9) {
+        g.fillRect(x + 1, y + 1, p - 2, p / 2 - 2)
+        g.fillRect(x + 1, y + p / 2 + 1, p - 2, p / 2 - 2)
+      } else g.fillRect(x + 1, y + 1, p - 2, p - 2)
+    }
+  }
+  const t = new THREE.CanvasTexture(c)
+  t.colorSpace = THREE.SRGBColorSpace
+  t.wrapS = t.wrapT = THREE.RepeatWrapping
+  return t
+}
+
+/** Couvre-lit blanc matelassé : piqûres en losanges et motif encadré au centre. */
+function textureCouvreLit(): THREE.CanvasTexture {
+  const c = document.createElement('canvas')
+  c.width = c.height = 1024
+  const g = c.getContext('2d')!
+  g.fillStyle = '#F6F4F0'
+  g.fillRect(0, 0, 1024, 1024)
+  // Piqûres fines en losanges.
+  g.strokeStyle = 'rgba(150,140,125,0.22)'
+  g.lineWidth = 2
+  for (let k = -1024; k < 2048; k += 48) {
+    g.beginPath(); g.moveTo(k, 0); g.lineTo(k + 1024, 1024); g.stroke()
+    g.beginPath(); g.moveTo(k, 1024); g.lineTo(k + 1024, 0); g.stroke()
+  }
+  // Motif brodé encadré, au centre du dessus.
+  g.strokeStyle = 'rgba(170,160,145,0.55)'
+  for (const [m, w] of [[300, 6], [330, 3], [380, 3]] as const) {
+    g.lineWidth = w
+    g.strokeRect(m, m * 0.9, 1024 - 2 * m, 1024 - 1.8 * m)
+  }
+  g.lineWidth = 4
+  for (let i = 0; i < 6; i++) {
+    const x = 400 + i * 45
+    g.beginPath(); g.arc(x, 512, 18, 0, Math.PI * 2); g.stroke()
+  }
+  // Bruit de fibre.
+  const img = g.getImageData(0, 0, 1024, 1024)
+  for (let i = 0; i < img.data.length; i += 4) {
+    const n = (bruit(i * 0.013) - 0.5) * 10
+    img.data[i] += n; img.data[i + 1] += n; img.data[i + 2] += n
+  }
+  g.putImageData(img, 0, 0)
+  const t = new THREE.CanvasTexture(c)
+  t.colorSpace = THREE.SRGBColorSpace
+  return t
+}
+
+/** Dessus de matelas neuf : piqûres ondulées et bande de rectangles. */
+function textureMatelas(): THREE.CanvasTexture {
+  const c = document.createElement('canvas')
+  c.width = c.height = 512
+  const g = c.getContext('2d')!
+  g.fillStyle = '#F4F3F1'
+  g.fillRect(0, 0, 512, 512)
+  g.strokeStyle = 'rgba(120,120,125,0.35)'
+  g.lineWidth = 2
+  for (let y = 16; y < 512; y += 32) {
+    g.beginPath()
+    for (let x = 0; x <= 512; x += 8) g.lineTo(x, y + Math.sin(x / 512 * Math.PI * 8) * 7)
+    g.stroke()
+  }
+  for (let x = 0; x < 512; x += 64) {
+    for (let y = 0; y < 512; y += 64) {
+      g.beginPath(); g.arc(x + 32, y + 32, 10, 0, Math.PI * 2); g.stroke()
+    }
+  }
+  const t = new THREE.CanvasTexture(c)
+  t.colorSpace = THREE.SRGBColorSpace
+  t.wrapS = t.wrapT = THREE.RepeatWrapping
   return t
 }
 
@@ -184,6 +346,22 @@ interface Matieres {
   coussin: THREE.MeshPhysicalMaterial
   metal: THREE.MeshPhysicalMaterial
   ceramique: THREE.MeshPhysicalMaterial
+  /** Tissu capitonné en losanges (modèle bois doré). */
+  capiton: THREE.MeshPhysicalMaterial
+  /** Simili-cuir des coussins de tête de lit (modèle blanc). */
+  cuir: THREE.MeshPhysicalMaterial
+  or: THREE.MeshPhysicalMaterial
+  laque: THREE.MeshPhysicalMaterial
+  mosaique: THREE.MeshPhysicalMaterial
+  led: THREE.MeshStandardMaterial
+  /** Bois teinté foncé des sculptures du pied de lit (modèle bois doré). */
+  boisFonce: THREE.MeshPhysicalMaterial
+  /** Velours doré du banc. */
+  velours: THREE.MeshPhysicalMaterial
+  /** Couvre-lit blanc matelassé. */
+  couvreLit: THREE.MeshPhysicalMaterial
+  /** Matelas neuf sous housse plastique (modèle blanc). */
+  housse: THREE.MeshPhysicalMaterial
 }
 
 function bloc(
@@ -216,9 +394,292 @@ function piedFuselé(groupe: THREE.Group, mat: THREE.Material, x: number, z: num
 /** Emprise au sol, pour l'ombre de contact : [largeur, profondeur, x, z]. */
 type Emprise = [number, number, number, number]
 
-function construire(modele: ModeleId, m: Matieres): { groupe: THREE.Group; emprises: Emprise[] } {
+/** Arc décoratif doré (volute), posé à plat sur une face. */
+function volute(g: THREE.Group, mat: THREE.Material, x: number, y: number, z: number, r: number, debut: number, angle: number, epaisseur = 0.012) {
+  const m = new THREE.Mesh(new THREE.TorusGeometry(r, epaisseur, 8, 28, angle), mat)
+  m.position.set(x, y, z)
+  m.rotation.z = debut
+  m.castShadow = true
+  g.add(m)
+  return m
+}
+
+/** Filet doré rectangulaire (cadre de moulure) sur une face tournée vers l'avant (z). */
+function filet(g: THREE.Group, mat: THREE.Material, l: number, h: number, x: number, y: number, z: number, e = 0.018) {
+  bloc(g, l, e, e, e / 2, mat, x, y + h / 2, z, 2)
+  bloc(g, l, e, e, e / 2, mat, x, y - h / 2, z, 2)
+  bloc(g, e, h, e, e / 2, mat, x - l / 2, y, z, 2)
+  bloc(g, e, h, e, e / 2, mat, x + l / 2, y, z, 2)
+}
+
+/** Tasse en porcelaine blanche sur sa soucoupe (posée à y = hauteur du plateau). */
+function tasse(g: THREE.Group, x: number, y: number, z: number, rotation = 0) {
+  const porcelaine = new THREE.MeshPhysicalMaterial({ color: '#F5F3EE', roughness: 0.18, clearcoat: 1, clearcoatRoughness: 0.06 })
+  const t = new THREE.Group()
+  // Soucoupe : fond plat, bord relevé.
+  const soucoupe = new THREE.LatheGeometry(
+    [[0, 0.002], [0.035, 0.002], [0.04, 0], [0.05, 0.004], [0.075, 0.011], [0.085, 0.016], [0.087, 0.014], [0.075, 0.007], [0.05, -0.001], [0.035, 0.007], [0, 0.007]].map(
+      ([r, h]) => new THREE.Vector2(r, h + 0.001),
+    ),
+    64,
+  )
+  t.add(new THREE.Mesh(soucoupe, porcelaine))
+  // Bol de la tasse : rond et large, avec une paroi épaisse.
+  const ext: [number, number][] = []
+  for (let i = 0; i <= 12; i++) {
+    const a = (i / 12) * (Math.PI / 2)
+    ext.push([0.028 + Math.sin(a) * 0.03, 0.009 + (1 - Math.cos(a)) * 0.05])
+  }
+  ext.push([0.059, 0.072])
+  const int: [number, number][] = []
+  for (let i = 12; i >= 0; i--) {
+    const a = (i / 12) * (Math.PI / 2)
+    int.push([Math.max(0.001, 0.022 + Math.sin(a) * 0.032), 0.016 + (1 - Math.cos(a)) * 0.05])
+  }
+  const bol = new THREE.LatheGeometry(
+    [[0, 0.009] as [number, number], ...ext, [0.0575, 0.0735], ...int, [0, 0.016] as [number, number]].map(([r, h]) => new THREE.Vector2(r, h)),
+    64,
+  )
+  t.add(new THREE.Mesh(bol, porcelaine))
+  const anse = new THREE.Mesh(new THREE.TorusGeometry(0.02, 0.0055, 12, 32, Math.PI * 1.25), porcelaine)
+  anse.position.set(0.062, 0.045, 0)
+  anse.rotation.z = -Math.PI * 0.62
+  t.add(anse)
+  t.traverse((o) => {
+    if ((o as THREE.Mesh).isMesh) o.castShadow = o.receiveShadow = true
+  })
+  t.position.set(x, y, z)
+  t.rotation.y = rotation
+  g.add(t)
+}
+
+/** Oreiller moelleux : bombé au centre, pincé sur les bords. */
+function oreiller(g: THREE.Group, mat: THREE.Material, l: number, h: number, p: number, x: number, y: number, z: number, incl = -0.35) {
+  let geo: THREE.BufferGeometry = new THREE.BoxGeometry(l, h, p, 24, 6, 16)
+  geo.deleteAttribute('uv')
+  geo.deleteAttribute('normal')
+  geo = mergeVertices(geo)
+  const pos = geo.attributes.position
+  for (let i = 0; i < pos.count; i++) {
+    const nx = (2 * pos.getX(i)) / l
+    const nz = (2 * pos.getZ(i)) / p
+    const f = Math.sqrt(Math.max(0, (1 - nx ** 4) * (1 - nz ** 4)))
+    pos.setY(i, pos.getY(i) * (0.18 + 0.82 * f))
+    // Coins légèrement rentrés.
+    pos.setX(i, pos.getX(i) * (1 - 0.06 * nz * nz))
+    pos.setZ(i, pos.getZ(i) * (1 - 0.08 * nx * nx))
+  }
+  geo.computeVertexNormals()
+  const m = new THREE.Mesh(geo, mat)
+  m.position.set(x, y, z)
+  m.rotation.x = incl
+  m.castShadow = m.receiveShadow = true
+  g.add(m)
+}
+
+/**
+ * Couvre-lit posé sur le matelas : dessus légèrement gonflé, tombée sur les côtés
+ * et au pied, avec des plis qui s'ouvrent vers le bas.
+ */
+function couvreLit(g: THREE.Group, mat: THREE.Material, l: number, z0: number, z1: number, dessus: number, tombee: number) {
+  const larg = l + 2 * tombee
+  const prof = z1 - z0 + tombee
+  const geo = new THREE.PlaneGeometry(larg, prof, 110, 110)
+  geo.rotateX(-Math.PI / 2)
+  const pos = geo.attributes.position
+  const r = 0.06
+  const arc = (r * Math.PI) / 2
+  for (let i = 0; i < pos.count; i++) {
+    const px = pos.getX(i)
+    const pz = z0 + (pos.getZ(i) + prof / 2)
+    const dx = Math.max(0, Math.abs(px) - l / 2)
+    const dz = Math.max(0, pz - z1)
+    let d = Math.hypot(dx, dz)
+    let x = px
+    let z = pz
+    let y = dessus
+    if (d === 0) {
+      // Dessus : petit gonflement et bords arrondis.
+      const e = Math.min(l / 2 - Math.abs(px), z1 - pz)
+      y += 0.012 * Math.sin(px * 5.3) * Math.sin(pz * 4.1) + 0.01
+      if (e < 0.05) y -= (0.05 - e) * 0.3
+    } else {
+      d = Math.min(d, tombee)
+      const ux = dx / Math.hypot(dx, dz)
+      const uz = dz / Math.hypot(dx, dz)
+      let h: number
+      if (d < arc) {
+        const a = d / r
+        h = r * Math.sin(a)
+        y = dessus - r * (1 - Math.cos(a))
+      } else {
+        h = r
+        y = dessus - r - (d - arc)
+      }
+      // Plis : plus amples vers le bas, le long du bord.
+      const long = ux > uz ? pz : px
+      const ampl = 0.028 * Math.min(1, d / tombee) ** 1.5
+      h += ampl * (Math.sin(long * 11 + 0.7) * 0.7 + Math.sin(long * 23.5) * 0.3 + 0.6)
+      x = Math.sign(px) * (l / 2) + Math.sign(px) * ux * h
+      if (dx === 0) x = px
+      z = dz > 0 ? z1 + uz * h : pz
+    }
+    pos.setXYZ(i, x, y, z)
+  }
+  geo.computeVertexNormals()
+  const m = new THREE.Mesh(geo, mat)
+  m.castShadow = m.receiveShadow = true
+  g.add(m)
+}
+
+/** Lit d'après la chambre « bois doré » réalisée par Ibrahima Sarr. */
+function litDore(g: THREE.Group, m: Matieres, emprises: Emprise[]) {
+  const c = -0.3
+  const tete = c - 1.05
+  // Cadre du lit : joues en bois, filets dorés sur le côté.
+  for (const s of [-1, 1]) {
+    const x = s * 0.88
+    bloc(g, 0.07, 0.36, 2.02, 0.012, m.bois, x, 0.24, c + 0.02)
+    const xf = s * 0.918
+    const e = 0.014
+    for (const y of [0.16, 0.34]) bloc(g, e, e, 1.7, e / 2, m.or, xf, y, c + 0.02, 2)
+    for (const dz of [-0.85, 0.85]) bloc(g, e, 0.18, e, e / 2, m.or, xf, 0.25, c + 0.02 + dz, 2)
+  }
+  bloc(g, 1.76, 0.06, 2.04, 0.012, m.bois, 0, 0.09, c + 0.02)
+  for (const s of [-1, 1]) bloc(g, 1.78, 0.025, 0.02, 0.008, m.or, 0, 0.43, c + s * 1.02)
+  // Matelas, oreillers et couvre-lit blanc matelassé qui retombe sur les côtés.
+  bloc(g, 1.62, 0.24, 1.98, 0.07, m.matelas, 0, 0.54, c + 0.02, 5)
+  for (const x of [-0.42, 0.42]) oreiller(g, m.linge, 0.66, 0.2, 0.42, x, 0.75, tete + 0.3)
+  couvreLit(g, m.couvreLit, 1.86, tete + 0.5, c + 1.0, 0.67, 0.36)
+  // Pied de lit : panneau en bois, bandeau sculpté foncé, cadre doré.
+  const zp = c + 1.06
+  bloc(g, 1.9, 0.62, 0.09, 0.014, m.bois, 0, 0.31, zp)
+  bloc(g, 1.7, 0.16, 0.03, 0.01, m.boisFonce, 0, 0.5, zp + 0.05)
+  for (let i = -3; i <= 3; i++) {
+    const x = i * 0.23
+    volute(g, m.boisFonce, x - 0.05, 0.5, zp + 0.07, 0.05, 0, Math.PI * 1.5, 0.014)
+    volute(g, m.boisFonce, x + 0.05, 0.5, zp + 0.07, 0.05, Math.PI, Math.PI * 1.5, 0.014)
+  }
+  filet(g, m.or, 1.74, 0.2, 0, 0.5, zp + 0.055, 0.014)
+  filet(g, m.or, 1.6, 0.24, 0, 0.22, zp + 0.05, 0.014)
+  const rail = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 1.94, 16), m.or)
+  rail.rotation.z = Math.PI / 2
+  rail.position.set(0, 0.63, zp)
+  rail.castShadow = true
+  g.add(rail)
+  // Tête de lit : grand panneau, capitonnage central, colonnes lumineuses.
+  const zt = tete - 0.02
+  bloc(g, 2.32, 1.34, 0.09, 0.015, m.bois, 0, 0.72, zt)
+  const capiton = bloc(g, 1.34, 0.72, 0.1, 0.035, m.capiton, 0, 1.0, zt + 0.045, 6)
+  capiton.receiveShadow = true
+  filet(g, m.or, 1.42, 0.8, 0, 1.0, zt + 0.1, 0.02)
+  filet(g, m.or, 1.56, 0.94, 0, 1.0, zt + 0.055, 0.014)
+  for (const s of [-1, 1]) {
+    const xc = s * 0.98
+    bloc(g, 0.34, 1.3, 0.16, 0.02, m.bois, xc, 0.7, zt + 0.07)
+    // Niche éclairée.
+    bloc(g, 0.16, 0.34, 0.02, 0.01, m.led, xc, 1.02, zt + 0.152)
+    filet(g, m.or, 0.2, 0.38, xc, 1.02, zt + 0.16, 0.014)
+    bloc(g, 0.2, 0.025, 0.07, 0.008, m.or, xc, 0.84, zt + 0.17)
+    const lueur = new THREE.PointLight('#FFB347', 0.5, 1.3, 2)
+    lueur.position.set(xc, 1.02, zt + 0.35)
+    g.add(lueur)
+  }
+  // Corniche et ornement doré au sommet.
+  bloc(g, 2.4, 0.07, 0.16, 0.015, m.bois, 0, 1.42, zt + 0.02)
+  bloc(g, 2.4, 0.018, 0.018, 0.008, m.or, 0, 1.39, zt + 0.1)
+  for (const s of [-1, 1]) {
+    volute(g, m.or, s * 0.14, 1.52, zt + 0.03, 0.09, s > 0 ? 0 : Math.PI, Math.PI, 0.018)
+    volute(g, m.or, s * 0.34, 1.49, zt + 0.03, 0.06, s > 0 ? Math.PI * 0.1 : Math.PI * 0.9, Math.PI * 0.9, 0.014)
+  }
+  const fleuron = new THREE.Mesh(new THREE.SphereGeometry(0.05, 20, 14), m.or)
+  fleuron.scale.set(1, 1.5, 0.6)
+  fleuron.position.set(0, 1.58, zt + 0.03)
+  g.add(fleuron)
+  // Chevets à tiroir.
+  for (const s of [-1, 1]) {
+    const x = s * 1.44
+    bloc(g, 0.5, 0.5, 0.42, 0.012, m.bois, x, 0.27, tete + 0.25)
+    bloc(g, 0.54, 0.035, 0.45, 0.01, m.bois, x, 0.535, tete + 0.25)
+    filet(g, m.or, 0.4, 0.16, x, 0.38, tete + 0.465, 0.012)
+    bloc(g, 0.1, 0.018, 0.02, 0.008, m.or, x, 0.38, tete + 0.48)
+    for (const dx of [-0.2, 0.2]) bloc(g, 0.04, 0.03, 0.04, 0.008, m.or, x + dx, 0.015, tete + 0.25 + 0.17)
+  }
+  // Banc capitonné assorti au pied du lit.
+  const zb = c + 1.5
+  const banc = bloc(g, 1.22, 0.38, 0.46, 0.05, m.velours, 0, 0.25, zb, 6)
+  banc.receiveShadow = true
+  for (const [x, z] of [
+    [-0.55, zb - 0.18],
+    [0.55, zb - 0.18],
+    [-0.55, zb + 0.18],
+    [0.55, zb + 0.18],
+  ]) bloc(g, 0.05, 0.06, 0.05, 0.01, m.or, x, 0.03, z)
+  bloc(g, 1.24, 0.02, 0.48, 0.01, m.or, 0, 0.065, zb, 2)
+  emprises.push([2.5, 2.3, 0, c], [1.3, 0.55, 0, zb])
+}
+
+/** Lit d'après la chambre blanche laquée réalisée par Ibrahima Sarr. */
+function litBlanc(g: THREE.Group, m: Matieres, emprises: Emprise[]) {
+  const c = -0.3
+  const tete = c - 1.05
+  // Lit coffre laqué, socle en retrait.
+  bloc(g, 1.7, 0.06, 2.0, 0.01, m.metal, 0, 0.03, c + 0.02)
+  bloc(g, 1.78, 0.38, 2.08, 0.02, m.laque, 0, 0.25, c + 0.02)
+  // Matelas neuf épais, encore sous sa housse plastique, avec son passepoil.
+  bloc(g, 1.66, 0.3, 2.02, 0.09, m.housse, 0, 0.59, c + 0.02, 6)
+  for (const y of [0.735, 0.445]) {
+    for (const s of [-1, 1]) {
+      bloc(g, 0.018, 0.018, 1.96, 0.009, m.housse, s * 0.82, y, c + 0.02, 2)
+      bloc(g, 1.6, 0.018, 0.018, 0.009, m.housse, 0, y, c + 0.02 + s * 1.0, 2)
+    }
+  }
+  // Tête de lit : fond laqué, bordure mosaïque, coussins capitonnés.
+  const zt = tete - 0.03
+  bloc(g, 1.96, 1.36, 0.06, 0.01, m.laque, 0, 0.74, zt)
+  bloc(g, 1.96, 0.11, 0.07, 0.008, m.mosaique, 0, 1.365, zt + 0.02, 2)
+  for (const s of [-1, 1]) bloc(g, 0.11, 1.2, 0.07, 0.008, m.mosaique, s * 0.925, 0.78, zt + 0.02, 2)
+  for (const s of [-1, 1]) {
+    for (let i = 0; i < 3; i++) {
+      bloc(g, 0.74, 0.235, 0.1, 0.06, m.cuir, s * 0.44, 0.78 + i * 0.25, zt + 0.07, 5)
+    }
+  }
+  bloc(g, 0.1, 0.74, 0.11, 0.045, m.cuir, 0, 1.03, zt + 0.075, 5)
+  // Panneaux muraux avec appliques lumineuses.
+  for (const s of [-1, 1]) {
+    const x = s * 1.22
+    bloc(g, 0.46, 1.5, 0.04, 0.008, m.laque, x, 0.75, zt - 0.005)
+    bloc(g, 0.15, 0.06, 0.05, 0.015, m.metal, x, 1.1, zt + 0.04)
+    for (const dy of [0.08, -0.08]) bloc(g, 0.13, 0.05, 0.02, 0.01, m.led, x, 1.1 + dy, zt + 0.02)
+    const lueur = new THREE.PointLight('#FFD9A0', 0.6, 1.6, 2)
+    lueur.position.set(x, 1.1, zt + 0.25)
+    g.add(lueur)
+    // Chevet laqué à deux tiroirs, avec carreau de mosaïque.
+    const zc = tete + 0.24
+    bloc(g, 0.5, 0.46, 0.42, 0.015, m.laque, x, 0.27, zc)
+    bloc(g, 0.52, 0.03, 0.44, 0.01, m.laque, x, 0.515, zc)
+    for (const dy of [0.36, 0.18]) {
+      bloc(g, 0.44, 0.16, 0.015, 0.006, m.laque, x, dy, zc + 0.215)
+      bloc(g, 0.08, 0.012, 0.02, 0.005, m.metal, x - 0.05, dy, zc + 0.228)
+    }
+    bloc(g, 0.11, 0.11, 0.012, 0.004, m.mosaique, x + 0.14, 0.36, zc + 0.226)
+    for (const dx of [-0.2, 0.2]) bloc(g, 0.03, 0.04, 0.03, 0.006, m.metal, x + dx, 0.02, zc)
+  }
+  emprises.push([2.9, 2.3, 0, c])
+}
+
+function construire(modele: ModeleId, m: Matieres, variante?: string): { groupe: THREE.Group; emprises: Emprise[] } {
   const g = new THREE.Group()
   const emprises: Emprise[] = []
+
+  if (modele === 'lit' && variante === 'dore') {
+    litDore(g, m, emprises)
+    return { groupe: g, emprises }
+  }
+  if (modele === 'lit' && variante === 'blanc') {
+    litBlanc(g, m, emprises)
+    return { groupe: g, emprises }
+  }
 
   if (modele === 'salon') {
     const z = -0.55
@@ -241,21 +702,55 @@ function construire(modele: ModeleId, m: Matieres): { groupe: THREE.Group; empri
       const c = bloc(g, 0.42, 0.42, 0.14, 0.07, m.coussin, s * 0.62, 0.72, z - 0.1, 5)
       c.rotation.set(-0.2, s * 0.25, s * 0.08)
     }
-    // Table basse assortie.
-    const zt = 0.55
-    bloc(g, 1.1, 0.05, 0.6, 0.02, m.bois, 0, 0.4, zt)
-    bloc(g, 1.0, 0.025, 0.5, 0.01, m.bois, 0, 0.12, zt)
-    for (const [x, zz] of [
-      [-0.5, zt - 0.25],
-      [0.5, zt - 0.25],
-      [-0.5, zt + 0.25],
-      [0.5, zt + 0.25],
-    ]) bloc(g, 0.05, 0.38, 0.05, 0.01, m.bois, x, 0.19, zz)
-    const vase = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.05, 0.2, 32), m.ceramique)
-    vase.position.set(0.25, 0.525, zt)
-    vase.castShadow = true
-    g.add(vase)
-    emprises.push([2.3, 1.1, 0, z], [1.25, 0.75, 0, zt])
+    // Table basse ronde : plateau en verre biseauté, quatre pieds galbés et tablette basse.
+    const zt = 0.6
+    // Verre simulé par la transparence : plus léger qu'un vrai calcul de réfraction.
+    const verre = new THREE.MeshPhysicalMaterial({
+      color: '#CFE3DA',
+      roughness: 0.02,
+      metalness: 0,
+      clearcoat: 1,
+      clearcoatRoughness: 0.02,
+      transparent: true,
+      opacity: 0.34,
+      envMapIntensity: 1.8,
+      depthWrite: false,
+    })
+    const plateau = new THREE.Mesh(new THREE.CylinderGeometry(0.58, 0.58, 0.014, 64), verre)
+    plateau.position.set(0, 0.455, zt)
+    g.add(plateau)
+    const biseau = new THREE.Mesh(
+      new THREE.TorusGeometry(0.575, 0.007, 8, 96),
+      new THREE.MeshPhysicalMaterial({ color: '#8FBFAA', roughness: 0.05, clearcoat: 1, transparent: true, opacity: 0.75 }),
+    )
+    biseau.rotation.x = Math.PI / 2
+    biseau.position.set(0, 0.455, zt)
+    g.add(biseau)
+    // Pied galbé : évasé en bas et en haut, resserré au niveau de la tablette.
+    const profil = new THREE.Shape()
+    profil.moveTo(0.42, 0)
+    profil.lineTo(0.48, 0)
+    profil.quadraticCurveTo(0.3, 0.19, 0.47, 0.445)
+    profil.lineTo(0.41, 0.445)
+    profil.quadraticCurveTo(0.25, 0.19, 0.42, 0)
+    const jambe = new THREE.ExtrudeGeometry(profil, { depth: 0.045, curveSegments: 20, bevelEnabled: true, bevelThickness: 0.005, bevelSize: 0.005, bevelSegments: 2 })
+    jambe.translate(0, 0, -0.0225)
+    for (let i = 0; i < 4; i++) {
+      const pied = new THREE.Mesh(jambe, m.bois)
+      pied.rotation.y = Math.PI / 4 + (i * Math.PI) / 2
+      pied.position.set(0, 0, zt)
+      pied.castShadow = pied.receiveShadow = true
+      g.add(pied)
+    }
+    const tablette = new THREE.Mesh(new THREE.CylinderGeometry(0.33, 0.33, 0.055, 48), m.bois)
+    tablette.position.set(0, 0.14, zt)
+    tablette.castShadow = tablette.receiveShadow = true
+    g.add(tablette)
+    bloc(g, 0.24, 0.035, 0.17, 0.004, m.ceramique, 0.04, 0.186, zt + 0.02)
+    bloc(g, 0.21, 0.03, 0.15, 0.004, m.linge, 0.05, 0.219, zt + 0.01)
+    tasse(g, 0.2, 0.462, zt - 0.08, 0.6)
+    tasse(g, -0.12, 0.462, zt + 0.12, 2.2)
+    emprises.push([2.3, 1.1, 0, z], [1.1, 1.1, 0, zt])
   }
 
   if (modele === 'lit') {
@@ -309,26 +804,73 @@ function construire(modele: ModeleId, m: Matieres): { groupe: THREE.Group; empri
   }
 
   if (modele === 'table') {
+    // Table basse : deux côtés en bois cintré en forme de S, plateau et tablette
+    // en verre fumé noir.
     const z = -0.4
-    bloc(g, 1.8, 0.055, 0.9, 0.015, m.bois, 0, 0.735, z)
-    bloc(g, 1.58, 0.08, 0.72, 0.01, m.bois, 0, 0.665, z)
-    for (const [x, zz] of [
-      [-0.78, z - 0.36],
-      [0.78, z - 0.36],
-      [-0.78, z + 0.36],
-      [0.78, z + 0.36],
-    ]) bloc(g, 0.07, 0.71, 0.07, 0.012, m.couleur, x, 0.355, zz)
-    // Deux bancs assortis.
-    for (const s of [-1, 1]) {
-      const zb = z + s * 0.68
-      bloc(g, 1.5, 0.045, 0.32, 0.012, m.bois, 0, 0.45, zb)
-      for (const x of [-0.65, 0.65]) bloc(g, 0.05, 0.43, 0.26, 0.01, m.couleur, x, 0.215, zb)
+    const profondeur = 0.6
+    const epaisseur = 0.035
+    const chemin = new THREE.CatmullRomCurve3(
+      [
+        [-0.64, 0.41],
+        [-0.46, 0.41],
+        [-0.33, 0.37],
+        [-0.29, 0.27],
+        [-0.34, 0.15],
+        [-0.45, 0.06],
+        [-0.56, 0.02],
+        [-0.68, 0.018],
+      ].map(([x, y]) => new THREE.Vector3(x, y, 0)),
+      false,
+      'centripetal',
+    )
+    const pts = chemin.getSpacedPoints(60)
+    const dessus: THREE.Vector2[] = []
+    const dessous: THREE.Vector2[] = []
+    for (let i = 0; i < pts.length; i++) {
+      const t = chemin.getTangentAt(i / (pts.length - 1))
+      const n = new THREE.Vector2(-t.y, t.x).normalize()
+      dessus.push(new THREE.Vector2(pts[i].x + (n.x * epaisseur) / 2, pts[i].y + (n.y * epaisseur) / 2))
+      dessous.push(new THREE.Vector2(pts[i].x - (n.x * epaisseur) / 2, pts[i].y - (n.y * epaisseur) / 2))
     }
-    const vase = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.06, 0.24, 32), m.ceramique)
-    vase.position.set(0, 0.88, z)
-    vase.castShadow = true
-    g.add(vase)
-    emprises.push([2.0, 1.9, 0, z])
+    const profil = new THREE.Shape([...dessus, ...dessous.reverse()])
+    const cote = new THREE.ExtrudeGeometry(profil, { depth: profondeur, bevelEnabled: true, bevelThickness: 0.006, bevelSize: 0.006, bevelSegments: 2, curveSegments: 4 })
+    cote.translate(0, 0, -profondeur / 2)
+    for (const sx of [1, -1]) {
+      const c = new THREE.Mesh(cote, m.couleur)
+      c.scale.x = sx
+      c.position.z = z
+      c.castShadow = c.receiveShadow = true
+      g.add(c)
+    }
+    const verreNoir = new THREE.MeshPhysicalMaterial({
+      color: '#15130F',
+      roughness: 0.04,
+      clearcoat: 1,
+      clearcoatRoughness: 0.03,
+      transparent: true,
+      opacity: 0.88,
+      envMapIntensity: 1.5,
+    })
+    const plateau = bloc(g, 1.32, 0.012, 0.66, 0.004, verreNoir, 0, 0.434, z, 2)
+    plateau.castShadow = true
+    const tablette = bloc(g, 1.0, 0.01, 0.56, 0.003, verreNoir, 0, 0.105, z, 2)
+    tablette.castShadow = true
+    // Pastilles chromées de fixation du plateau.
+    const chrome = new THREE.MeshStandardMaterial({ color: '#E8E8E8', metalness: 1, roughness: 0.15 })
+    for (const sx of [-1, 1]) {
+      for (const dz of [-0.2, 0.2]) {
+        const p = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.004, 20), chrome)
+        p.position.set(sx * 0.56, 0.442, z + dz)
+        g.add(p)
+      }
+    }
+    // Petits objets posés sur le plateau.
+    const boule = new THREE.Mesh(new THREE.SphereGeometry(0.045, 32, 20), m.or)
+    boule.position.set(-0.32, 0.485, z - 0.08)
+    boule.castShadow = true
+    g.add(boule)
+    tasse(g, -0.16, 0.44, z - 0.04, 0.4)
+    emprises.push([1.45, 0.8, 0, z])
   }
 
   return { groupe: g, emprises }
@@ -341,27 +883,47 @@ function construire(modele: ModeleId, m: Matieres): { groupe: THREE.Group; empri
 /** Place de chaque meuble dans le studio : décalage appliqué au volume construit. */
 const PLACES: Record<ModeleId, { x: number; z: number; centre: [number, number, number]; distance: number }> = {
   salon: { x: -2.0, z: 0.6, centre: [-2.0, 0.45, 0.6], distance: 4.2 },
-  lit: { x: 1.9, z: -1.6, centre: [1.9, 0.55, -1.9], distance: 4.6 },
+  lit: { x: 1.9, z: -1.6, centre: [1.9, 0.75, -1.9], distance: 4.8 },
   armoire: { x: -0.7, z: -0.93, centre: [-0.7, 1.1, -2.6], distance: 4.6 },
-  table: { x: 1.9, z: 1.8, centre: [1.9, 0.55, 1.4], distance: 4.0 },
+  table: { x: 1.9, z: 1.8, centre: [1.9, 0.3, 1.4], distance: 3.0 },
 }
 
 const VUE_ENSEMBLE = { cible: [0, 0.7, -0.4] as [number, number, number], distance: 8.4 }
 
-function construireStudio(scene: THREE.Scene, mobile: boolean) {
+function construireStudio(scene: THREE.Scene, mobile: boolean, redessiner: () => void) {
   const decor = new THREE.Group()
 
+  // Sol : grands carreaux beige poli. Sur ordinateur, un vrai reflet des meubles
+  // passe à travers le carrelage, comme sur un sol lustré.
+  const texSol = textureCarrelage()
+  texSol.repeat.set(10 / 1.2, 8.5 / 1.2)
   const sol = new THREE.Mesh(
     new THREE.PlaneGeometry(10, 8.5),
-    new THREE.MeshPhysicalMaterial({ map: textureParquet(), roughness: 0.55, clearcoat: 0.18, clearcoatRoughness: 0.35 }),
+    new THREE.MeshPhysicalMaterial({
+      map: texSol,
+      roughness: 0.16,
+      clearcoat: 1,
+      clearcoatRoughness: 0.06,
+      transparent: !mobile,
+      opacity: mobile ? 1 : 0.9,
+    }),
   )
-  ;(sol.material.map as THREE.Texture).repeat.set(3.4, 2.9)
   sol.rotation.x = -Math.PI / 2
   sol.position.set(0, 0, 1.2)
   sol.receiveShadow = true
   decor.add(sol)
+  if (!mobile) {
+    const reflet = new Reflector(new THREE.PlaneGeometry(10, 8.5), {
+      textureWidth: 1024,
+      textureHeight: 1024,
+      color: new THREE.Color('#8C8276'),
+    })
+    reflet.rotation.x = -Math.PI / 2
+    reflet.position.set(0, -0.002, 1.2)
+    decor.add(reflet)
+  }
 
-  const enduit = new THREE.MeshStandardMaterial({ color: '#EDE3D3', roughness: 0.96, bumpMap: textureTrame(), bumpScale: 0.25 })
+  const enduit = new THREE.MeshStandardMaterial({ color: '#E6DED1', roughness: 0.9, bumpMap: textureTrame(), bumpScale: 0.12 })
   ;(enduit.bumpMap as THREE.Texture).repeat.set(30, 10)
   const fond = new THREE.Mesh(new THREE.PlaneGeometry(10, 3.4), enduit)
   fond.position.set(0, 1.7, -3)
@@ -373,58 +935,92 @@ function construireStudio(scene: THREE.Scene, mobile: boolean) {
   gauche.receiveShadow = true
   decor.add(gauche)
 
-  const plinthe = new THREE.MeshStandardMaterial({ color: '#E0D2BE', roughness: 0.7 })
-  const p1 = new THREE.Mesh(new THREE.BoxGeometry(10, 0.09, 0.016), plinthe)
-  p1.position.set(0, 0.045, -2.99)
+  // Faux-plafond : corniche blanche et bande de lumière chaude en haut des murs.
+  const blanc = new THREE.MeshStandardMaterial({ color: '#F7F4EF', roughness: 0.8 })
+  const c1 = new THREE.Mesh(new THREE.BoxGeometry(10, 0.16, 0.3), blanc)
+  c1.position.set(0, 3.32, -2.85)
+  decor.add(c1)
+  const c2 = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.16, 8.5), blanc)
+  c2.position.set(-4.35, 3.32, 1.2)
+  decor.add(c2)
+  const halo = new THREE.MeshBasicMaterial({ map: textureHalo(), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })
+  const h1 = new THREE.Mesh(new THREE.PlaneGeometry(10, 1.1), halo)
+  h1.position.set(0, 2.69, -2.995)
+  decor.add(h1)
+  const h2 = new THREE.Mesh(new THREE.PlaneGeometry(8.5, 1.1), halo)
+  h2.rotation.y = Math.PI / 2
+  h2.position.set(-4.495, 2.69, 1.2)
+  decor.add(h2)
+
+  const plinthe = new THREE.MeshStandardMaterial({ color: '#EDE6DA', roughness: 0.5 })
+  const p1 = new THREE.Mesh(new THREE.BoxGeometry(10, 0.08, 0.014), plinthe)
+  p1.position.set(0, 0.04, -2.99)
   decor.add(p1)
-  const p2 = new THREE.Mesh(new THREE.BoxGeometry(0.016, 0.09, 8.5), plinthe)
-  p2.position.set(-4.49, 0.045, 1.2)
+  const p2 = new THREE.Mesh(new THREE.BoxGeometry(0.014, 0.08, 8.5), plinthe)
+  p2.position.set(-4.49, 0.04, 1.2)
   decor.add(p2)
 
-  // Deux grandes fenêtres sur le mur de gauche, avec voilages.
-  const jour = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.7, 1.6, 1.4) })
-  const cadre = new THREE.MeshStandardMaterial({ color: '#F5F0E7', roughness: 0.55 })
+  // Grande baie vitrée sur le mur de gauche : voilage blanc et rideaux beiges.
+  const jour = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.9, 1.85, 1.7) })
+  const vitre = new THREE.Mesh(new THREE.PlaneGeometry(3.6, 2.7), jour)
+  vitre.rotation.y = Math.PI / 2
+  vitre.position.set(-4.488, 1.55, 0.2)
+  decor.add(vitre)
+  const cadre = new THREE.MeshStandardMaterial({ color: '#F3F0EA', roughness: 0.5 })
+  for (const [l, h, y, z] of [
+    [0.05, 2.75, 1.55, -1.6],
+    [0.05, 2.75, 1.55, 2.0],
+    [0.04, 2.7, 1.55, 0.2],
+  ] as const) {
+    const b = new THREE.Mesh(new THREE.BoxGeometry(0.05, h, l), cadre)
+    b.position.set(-4.47, y, z)
+    decor.add(b)
+  }
   const voile = new THREE.MeshPhysicalMaterial({
-    color: '#FBF6EC',
+    color: '#FFFFFF',
     roughness: 1,
-    transmission: 0.55,
-    thickness: 0.02,
+    transparent: true,
+    opacity: 0.72,
     sheen: 1,
     sheenColor: new THREE.Color('#FFFFFF'),
+    emissive: '#FFF6E6',
+    emissiveIntensity: 0.15,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+  })
+  const rideau = new THREE.MeshPhysicalMaterial({
+    color: '#CDB89A',
+    roughness: 0.95,
+    sheen: 1,
+    sheenColor: new THREE.Color('#F2E3CC'),
     side: THREE.DoubleSide,
   })
-  for (const zc of [-1.4, 1.4]) {
-    const vitre = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 2.1), jour)
-    vitre.rotation.y = Math.PI / 2
-    vitre.position.set(-4.485, 1.45, zc)
-    decor.add(vitre)
-    for (const [l, h, y, z] of [
-      [0.07, 2.2, 1.45, zc - 0.78],
-      [0.07, 2.2, 1.45, zc + 0.78],
-      [1.63, 0.07, 2.53, zc],
-      [1.63, 0.09, 0.37, zc],
-      [0.04, 2.1, 1.45, zc],
-    ] as const) {
-      const b = new THREE.Mesh(new THREE.BoxGeometry(0.06, h, l), cadre)
-      b.position.set(-4.45, y, z)
-      decor.add(b)
-    }
-    // Voilage plissé : une bande ondulée de chaque côté.
-    for (const s of [-1, 1]) {
-      const g = new THREE.PlaneGeometry(0.55, 2.55, 24, 1)
-      const pos = g.attributes.position as THREE.BufferAttribute
-      for (let i = 0; i < pos.count; i++) pos.setZ(i, Math.sin(pos.getX(i) * 34) * 0.025)
-      g.computeVertexNormals()
-      const v = new THREE.Mesh(g, voile)
-      v.rotation.y = Math.PI / 2
-      v.position.set(-4.36, 1.42, zc + s * 0.95)
-      decor.add(v)
-    }
+  const plis = (larg: number, haut: number, freq: number, ampl: number) => {
+    const g = new THREE.PlaneGeometry(larg, haut, Math.round(larg * 60), 1)
+    const pos = g.attributes.position as THREE.BufferAttribute
+    for (let i = 0; i < pos.count; i++) pos.setZ(i, Math.sin(pos.getX(i) * freq) * ampl)
+    g.computeVertexNormals()
+    return g
   }
+  const v = new THREE.Mesh(plis(3.7, 3.05, 38, 0.03), voile)
+  v.rotation.y = Math.PI / 2
+  v.position.set(-4.36, 1.62, 0.2)
+  decor.add(v)
+  for (const z of [-2.0, 2.4]) {
+    const r = new THREE.Mesh(plis(0.75, 3.1, 22, 0.05), rideau)
+    r.rotation.y = Math.PI / 2
+    r.position.set(-4.3, 1.6, z)
+    r.castShadow = true
+    decor.add(r)
+  }
+  const tringle = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 5.4, 10), new THREE.MeshStandardMaterial({ color: '#B59C74', metalness: 0.8, roughness: 0.35 }))
+  tringle.rotation.x = Math.PI / 2
+  tringle.position.set(-4.3, 3.17, 0.2)
+  decor.add(tringle)
 
   // Tapis sous le salon et sous le lit.
   const tapisMat = new THREE.MeshPhysicalMaterial({
-    color: '#E2D3BC',
+    color: '#DCCFBB',
     roughness: 1,
     sheen: 1,
     sheenColor: new THREE.Color('#FFF6E8'),
@@ -443,34 +1039,47 @@ function construireStudio(scene: THREE.Scene, mobile: boolean) {
 
   // Tableau original au-dessus du lit.
   const cadreBois = new THREE.MeshStandardMaterial({ color: '#3A2616', roughness: 0.5 })
-  const ct = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.8, 0.03), cadreBois)
-  ct.position.set(1.9, 1.95, -2.98)
+  const ct = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.66, 0.03), cadreBois)
+  ct.position.set(1.9, 2.32, -2.98)
   decor.add(ct)
-  const toile = new THREE.Mesh(new THREE.PlaneGeometry(1.12, 0.72), new THREE.MeshStandardMaterial({ map: textureTableau(), roughness: 0.9 }))
-  toile.position.set(1.9, 1.95, -2.963)
+  const toile = new THREE.Mesh(new THREE.PlaneGeometry(0.92, 0.58), new THREE.MeshStandardMaterial({ map: textureTableau(), roughness: 0.9 }))
+  toile.position.set(1.9, 2.32, -2.963)
   decor.add(toile)
 
-  // Plantes.
-  const feuille = new THREE.MeshStandardMaterial({ color: '#52703C', roughness: 0.65 })
-  const terre = new THREE.MeshStandardMaterial({ color: '#A9533A', roughness: 0.85 })
-  for (const [px, pz, taille] of [
-    [-3.9, -2.5, 1],
-    [3.5, -2.5, 0.8],
-  ] as const) {
-    const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.22 * taille, 0.16 * taille, 0.45 * taille, 32), terre)
-    pot.position.set(px, 0.225 * taille, pz)
-    pot.castShadow = true
-    decor.add(pot)
-    for (let i = 0; i < (mobile ? 9 : 18); i++) {
-      const f = new THREE.Mesh(new THREE.SphereGeometry(0.17 * taille, 12, 8), feuille)
-      const a = i * 2.4
-      const h = (0.6 + bruit(i * 1.7 + px) * 0.95) * taille
-      f.scale.set(0.45, 1.3, 0.16)
-      f.position.set(px + Math.cos(a) * 0.18 * taille, h, pz + Math.sin(a) * 0.18 * taille)
-      f.rotation.set(Math.sin(a) * 0.5, a, Math.cos(a) * 0.5)
-      f.castShadow = true
-      decor.add(f)
-    }
+  // Décor végétal tiré des images choisies par la cliente (détourées) :
+  // pot de lys roses et rouges dans le salon, vase bleu de marguerites près du lit.
+  // Chaque image reste tournée vers la caméra, comme une silhouette découpée.
+  const silhouettes: [string, number, number, number][] = [
+    ['/3d/decor-lys.webp', -3.35, -1.45, 1.15],
+    ['/3d/decor-marguerites.webp', 3.85, -2.4, 1.0],
+  ]
+  const chargeur = new THREE.TextureLoader()
+  const ombreDouce = textureOmbre()
+  for (const [url, x, z, hauteur] of silhouettes) {
+    chargeur.load(url, (tex) => {
+      tex.colorSpace = THREE.SRGBColorSpace
+      tex.anisotropy = 4
+      const img = tex.image as { width: number; height: number }
+      const largeur = (hauteur * img.width) / img.height
+      const geo = new THREE.PlaneGeometry(largeur, hauteur)
+      geo.translate(0, hauteur / 2, 0)
+      const mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, alphaTest: 0.3, toneMapped: false, color: '#F2ECE4' })
+      const m = new THREE.Mesh(geo, mat)
+      m.position.set(x, 0.005, z)
+      m.onBeforeRender = (_r, _s, cam) => {
+        m.rotation.y = Math.atan2(cam.position.x - m.position.x, cam.position.z - m.position.z)
+        m.updateMatrixWorld()
+      }
+      decor.add(m)
+      const o = new THREE.Mesh(
+        new THREE.PlaneGeometry(largeur * 0.95, largeur * 0.7),
+        new THREE.MeshBasicMaterial({ map: ombreDouce, transparent: true, depthWrite: false, opacity: 0.55 }),
+      )
+      o.rotation.x = -Math.PI / 2
+      o.position.set(x, 0.012, z)
+      decor.add(o)
+      redessiner()
+    })
   }
 
   // Lampadaire près du salon.
@@ -503,9 +1112,34 @@ interface PieceConstruite {
   matieres: Matieres
   /** Tissu du canapé 3D importé, teinté avec la couleur choisie. */
   tissus: THREE.MeshPhysicalMaterial[]
+  /** Modèle réel construit, pour reconstruire si le client en change. */
+  variante?: string
 }
 
-function nouvellesMatieres(texBois: THREE.Texture, trame: THREE.Texture): Matieres {
+interface Textures {
+  bois: THREE.Texture
+  trame: THREE.Texture
+  capiton: THREE.Texture
+  mosaique: THREE.Texture
+  couvreLit: THREE.Texture
+  matelas: THREE.Texture
+}
+
+function nouvellesMatieres(t: Textures): Matieres {
+  const texBois = t.bois
+  const trame = t.trame
+  const capiton = t.capiton.clone()
+  capiton.repeat.set(2.6, 1.4)
+  capiton.needsUpdate = true
+  const mosa = t.mosaique.clone()
+  mosa.repeat.set(4, 1)
+  mosa.needsUpdate = true
+  const velours = t.capiton.clone()
+  velours.repeat.set(2.6, 1)
+  velours.needsUpdate = true
+  const matelas = t.matelas.clone()
+  matelas.repeat.set(2, 2.4)
+  matelas.needsUpdate = true
   return {
     bois: new THREE.MeshPhysicalMaterial({ map: texBois, roughness: 0.5, clearcoat: 0.35, clearcoatRoughness: 0.35 }),
     couleur: new THREE.MeshPhysicalMaterial({ roughness: 0.85 }),
@@ -514,12 +1148,60 @@ function nouvellesMatieres(texBois: THREE.Texture, trame: THREE.Texture): Matier
     coussin: new THREE.MeshPhysicalMaterial({ color: '#E8DCC6', roughness: 1, sheen: 1, sheenColor: new THREE.Color('#FFFFFF'), bumpMap: trame, bumpScale: 1 }),
     metal: new THREE.MeshPhysicalMaterial({ color: '#3B2E22', metalness: 0.85, roughness: 0.32 }),
     ceramique: new THREE.MeshPhysicalMaterial({ color: '#EDE6DA', roughness: 0.25, clearcoat: 0.6 }),
+    capiton: new THREE.MeshPhysicalMaterial({
+      map: capiton,
+      bumpMap: capiton,
+      bumpScale: 1.6,
+      roughness: 0.6,
+      sheen: 1,
+      sheenRoughness: 0.35,
+    }),
+    cuir: new THREE.MeshPhysicalMaterial({ roughness: 0.38, clearcoat: 0.45, clearcoatRoughness: 0.3, bumpMap: trame, bumpScale: 0.15 }),
+    or: new THREE.MeshPhysicalMaterial({ color: '#C9A14A', metalness: 1, roughness: 0.28 }),
+    laque: new THREE.MeshPhysicalMaterial({ color: '#EEEBE5', roughness: 0.22, clearcoat: 1, clearcoatRoughness: 0.08 }),
+    mosaique: new THREE.MeshPhysicalMaterial({ map: mosa, metalness: 0.55, roughness: 0.22 }),
+    led: new THREE.MeshStandardMaterial({ color: '#FFB25A', emissive: '#FFA040', emissiveIntensity: 2.2 }),
+    boisFonce: new THREE.MeshPhysicalMaterial({ map: texBois, color: '#4A2614', roughness: 0.45, clearcoat: 0.5 }),
+    velours: new THREE.MeshPhysicalMaterial({
+      bumpMap: velours,
+      bumpScale: 0.35,
+      roughness: 0.85,
+      sheen: 1,
+      sheenRoughness: 0.3,
+    }),
+    couvreLit: new THREE.MeshPhysicalMaterial({
+      map: t.couvreLit,
+      bumpMap: t.couvreLit,
+      bumpScale: 0.8,
+      roughness: 0.9,
+      sheen: 0.7,
+      sheenColor: new THREE.Color('#FFFFFF'),
+      side: THREE.DoubleSide,
+    }),
+    housse: new THREE.MeshPhysicalMaterial({
+      map: matelas,
+      bumpMap: matelas,
+      bumpScale: 1,
+      roughness: 0.35,
+      clearcoat: 1,
+      clearcoatRoughness: 0.12,
+    }),
   }
 }
 
 function teindre(p: PieceConstruite, piece: PieceStudio) {
   const tissu = piece.id === 'salon' || piece.id === 'lit'
   p.matieres.bois.color.set(piece.bois)
+  if (piece.variante) {
+    // Modèles réels : la couleur habille le capitonnage (doré) ou les coussins (blanc).
+    const teinte = new THREE.Color(piece.couleur === 'bois' ? piece.bois : piece.couleur)
+    p.matieres.capiton.color.copy(teinte)
+    p.matieres.capiton.sheenColor = teinte.clone().lerp(new THREE.Color('#FFF4D6'), 0.6)
+    p.matieres.cuir.color.copy(teinte)
+    p.matieres.velours.color.copy(teinte)
+    p.matieres.velours.sheenColor = teinte.clone().lerp(new THREE.Color('#FFF1C4'), 0.7)
+    p.matieres.boisFonce.color.copy(new THREE.Color(piece.bois).multiplyScalar(0.42))
+  }
   const c = p.matieres.couleur
   if (piece.couleur === 'bois') {
     c.color.set(piece.bois)
@@ -562,8 +1244,7 @@ export const Studio3D = forwardRef<Studio3DHandle, Props>(function Studio3D({ pi
     camera: THREE.PerspectiveCamera
     controls: OrbitControls
     construites: Map<ModeleId, PieceConstruite>
-    texBois: THREE.Texture
-    trame: THREE.Texture
+    textures: Textures
     texOmbre: THREE.Texture
     canape: THREE.Group | null
     viser: (cible: [number, number, number], distance: number) => void
@@ -614,7 +1295,7 @@ export const Studio3D = forwardRef<Studio3DHandle, Props>(function Studio3D({ pi
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, mobile ? 1.5 : 2))
     renderer.outputColorSpace = THREE.SRGBColorSpace
     renderer.toneMapping = THREE.NeutralToneMapping
-    renderer.toneMappingExposure = 0.92
+    renderer.toneMappingExposure = 0.8
     renderer.shadowMap.enabled = !logiciel
     renderer.shadowMap.type = THREE.PCFShadowMap
     renderer.shadowMap.autoUpdate = false
@@ -624,7 +1305,7 @@ export const Studio3D = forwardRef<Studio3DHandle, Props>(function Studio3D({ pi
     hote.appendChild(renderer.domElement)
 
     const scene = new THREE.Scene()
-    scene.background = new THREE.Color('#ECE3D6')
+    scene.background = new THREE.Color('#E9E2D7')
     const pmrem = new THREE.PMREMGenerator(renderer)
     // Éclairage provisoire, remplacé dès que la vraie lumière d'appartement est chargée.
     let env = pmrem.fromScene(new RoomEnvironment(), 0.04).texture
@@ -649,7 +1330,7 @@ export const Studio3D = forwardRef<Studio3DHandle, Props>(function Studio3D({ pi
     scene.add(soleil, soleil.target)
     scene.add(new THREE.HemisphereLight('#FFF8EE', '#B89B78', 0.15))
 
-    construireStudio(scene, mobile)
+    construireStudio(scene, mobile, () => dessiner())
 
     const texBois = textureBois()
     texBois.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy())
@@ -742,8 +1423,7 @@ export const Studio3D = forwardRef<Studio3DHandle, Props>(function Studio3D({ pi
       camera,
       controls,
       construites: new Map(),
-      texBois,
-      trame: textureTrame(),
+      textures: { bois: texBois, trame: textureTrame(), capiton: textureCapiton(), mosaique: textureMosaique(), couvreLit: textureCouvreLit(), matelas: textureMatelas() },
       texOmbre: textureOmbre(),
       canape: null,
       viser,
@@ -800,10 +1480,11 @@ export const Studio3D = forwardRef<Studio3DHandle, Props>(function Studio3D({ pi
     if (!e) return
     let ombresAChanger = false
     const voulus = new Set(pieces.map((p) => p.id))
+    const variantes = new Map(pieces.map((p) => [p.id, p.variante]))
 
     for (const [id, p] of e.construites) {
       const avecCanape = id === 'salon' && p.tissus.length > 0
-      if (!voulus.has(id) || (id === 'salon' && !avecCanape && e.canape)) {
+      if (!voulus.has(id) || (id === 'salon' && !avecCanape && e.canape) || variantes.get(id) !== p.variante) {
         e.scene.remove(p.groupe)
         p.groupe.traverse((o) => (o as THREE.Mesh).geometry?.dispose())
         e.construites.delete(id)
@@ -814,8 +1495,8 @@ export const Studio3D = forwardRef<Studio3DHandle, Props>(function Studio3D({ pi
     for (const piece of pieces) {
       let p = e.construites.get(piece.id)
       if (!p) {
-        const matieres = nouvellesMatieres(e.texBois, e.trame)
-        const { groupe: volume, emprises } = construire(piece.id, matieres)
+        const matieres = nouvellesMatieres(e.textures)
+        const { groupe: volume, emprises } = construire(piece.id, matieres, piece.variante)
         const groupe = new THREE.Group()
         groupe.add(volume)
         const tissus: THREE.MeshPhysicalMaterial[] = []
@@ -861,7 +1542,7 @@ export const Studio3D = forwardRef<Studio3DHandle, Props>(function Studio3D({ pi
         const place = PLACES[piece.id]
         groupe.position.set(place.x, 0, place.z)
         e.scene.add(groupe)
-        p = { groupe, matieres, tissus }
+        p = { groupe, matieres, tissus, variante: piece.variante }
         e.construites.set(piece.id, p)
         ombresAChanger = true
       }
