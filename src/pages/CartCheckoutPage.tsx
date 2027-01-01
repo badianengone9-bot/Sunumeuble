@@ -1,7 +1,6 @@
-import { useState } from 'react'
-import { useClient } from '../context/ClientContext'
+import { useEffect, useRef, useState } from 'react'
 import { Link, Navigate } from 'react-router-dom'
-import { ArrowLeft, Check } from 'lucide-react'
+import { ArrowLeft, Check, Smartphone } from 'lucide-react'
 import { formatFcfa } from '../data/catalog'
 import { useArtisans } from '../context/PublicationsContext'
 import { useOrders } from '../context/OrdersContext'
@@ -15,11 +14,6 @@ import type { OrderItem } from '../types'
 const champ =
   'h-12 w-full rounded-[10px] border border-[#E0D2BE] bg-white px-4 text-[15px] text-espresso placeholder:text-[#A8977F] focus:border-ochre focus:outline-none focus:ring-2 focus:ring-ochre/20'
 
-/** « 770000002 » → « 77 000 00 02 ». */
-const espacerTel = (t: string) => {
-  const c = t.replace(/\D/g, '')
-  return c.length === 9 ? `${c.slice(0, 2)} ${c.slice(2, 5)} ${c.slice(5, 7)} ${c.slice(7)}` : t
-}
 
 /** Commande de tout le panier : une adresse, un seul paiement, une commande par meuble. */
 /** Texte de confirmation adapté à ce qui a été commandé (un ou plusieurs meubles, un ou plusieurs menuisiers). */
@@ -39,28 +33,88 @@ function messageConfirmation(creees: OrderItem[]): string {
   return [qui, ...quand].filter(Boolean).join(' ')
 }
 
+/** Fenêtre « Validez le paiement sur votre téléphone » (maquette Wave / Orange Money). Démonstration : validé au bout de 4 s. */
+function FenetreValidation({
+  methode,
+  montant,
+  annuler,
+  valider,
+}: {
+  methode: 'Wave' | 'Orange Money'
+  montant: number
+  annuler: () => void
+  valider: () => void
+}) {
+  const actions = useRef({ valider, annuler })
+  actions.current = { valider, annuler }
+  useEffect(() => {
+    const t = window.setTimeout(() => actions.current.valider(), 4000)
+    const touche = (e: KeyboardEvent) => e.key === 'Escape' && actions.current.annuler()
+    document.addEventListener('keydown', touche)
+    return () => {
+      window.clearTimeout(t)
+      document.removeEventListener('keydown', touche)
+    }
+  }, [])
+  return (
+    <div className="fixed inset-0 z-[60] flex items-center justify-center bg-[#2C1A09]/45 p-4">
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="validation-titre"
+        className="w-full max-w-[440px] rounded-[20px] bg-white px-8 pb-6 pt-8 text-center shadow-[0_24px_60px_rgba(46,28,11,0.25)]"
+      >
+        <span className="mx-auto flex h-[72px] w-[72px] items-center justify-center rounded-full bg-[#F6E7D1] text-ochre">
+          <Smartphone className="h-8 w-8" />
+        </span>
+        <h2 id="validation-titre" className="mt-5 font-display text-[24px] font-bold leading-tight text-espresso">
+          Validez le paiement sur votre téléphone
+        </h2>
+        <p className="mt-3 text-[14px] leading-[1.45] text-muted">
+          {methode === 'Wave'
+            ? 'Wave vous envoie une demande de paiement. Ouvrez l’application Wave et confirmez.'
+            : 'Orange Money vous envoie une demande de paiement. Confirmez-la avec votre code secret Orange Money.'}
+        </p>
+        <p className="mt-4 text-[22px] font-bold text-espresso tabular-nums">{formatFcfa(montant)}</p>
+        <p className="mt-3 flex items-center justify-center gap-2 text-[13px] text-order-text" aria-live="polite">
+          <span className="h-2 w-2 animate-pulse rounded-full bg-ochre" />
+          En attente de votre validation dans {methode}…
+        </p>
+        <button
+          type="button"
+          onClick={annuler}
+          autoFocus
+          className="mt-4 text-[14px] font-semibold text-muted underline underline-offset-2 hover:text-espresso"
+        >
+          Annuler
+        </button>
+      </div>
+    </div>
+  )
+}
+
 export function CartCheckoutPage() {
   const { detail, aujourdhui, reste } = useLignesPanier()
   const { vider } = usePanier()
   const { addOrder } = useOrders()
   const artisans = useArtisans()
   const [etape, setEtape] = useState<1 | 2 | 3>(1)
-  const { client } = useClient()
-  // Nom et numéro repris du compte ; le client les corrige s'il le faut.
-  const [fullName, setFullName] = useState(client?.name ?? '')
-  const [phone, setPhone] = useState(client?.phone ? espacerTel(client.phone) : '')
+  // Tous les champs sont vides : c'est le client qui les remplit.
+  const [fullName, setFullName] = useState('')
+  const [phone, setPhone] = useState('')
   const [neighborhood, setNeighborhood] = useState('')
   const [landmark, setLandmark] = useState('')
   const [paymentMethod, setPaymentMethod] = useState<'Wave' | 'Orange Money'>('Wave')
-  const [paymentPhone, setPaymentPhone] = useState(phone)
+  const [paymentPhone, setPaymentPhone] = useState('')
+  // Fenêtre « Validez le paiement sur votre téléphone ».
+  const [validation, setValidation] = useState(false)
   const [creees, setCreees] = useState<OrderItem[]>([])
 
   if (etape !== 3 && detail.length === 0) return <Navigate to="/panier" replace />
 
   const haut = () => window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior })
 
-  function payer(e: React.FormEvent) {
-    e.preventDefault()
+  function payer() {
     const address = { fullName, phone, neighborhood, landmark }
     const commandes = detail.map(({ produit, quantite, total: t, aujourdhui: a }) => {
       const surCommande = produit.availability === 'sur-commande'
@@ -167,17 +221,19 @@ export function CartCheckoutPage() {
         <p className="mt-2 text-[15px] text-muted">
           {etape === 1
             ? 'Chaque menuisier vous livre à l’adresse indiquée. Vos coordonnées restent privées.'
-            : 'Un seul paiement pour tout le panier, avec Wave ou Orange Money. SUNU MEUBLE garde votre argent jusqu’à la livraison.'}
+            : 'Payez avec Wave ou Orange Money. SUNU MEUBLE garde votre argent jusqu’à la livraison.'}
         </p>
 
         <form
           onSubmit={(e) => {
             if (etape === 1) {
               e.preventDefault()
-              setPaymentPhone(phone)
               setEtape(2)
               haut()
-            } else payer(e)
+            } else {
+              e.preventDefault()
+              setValidation(true)
+            }
           }}
         >
           <div className="mt-8 grid grid-cols-1 items-start gap-8 lg:grid-cols-[minmax(0,1fr)_380px]">
@@ -215,31 +271,26 @@ export function CartCheckoutPage() {
                 </div>
               ) : (
                 <div className="space-y-5">
-                  <h2 className="text-[19px] font-bold text-espresso">Choisissez Wave ou Orange Money</h2>
+                  <h2 className="font-sans text-[20px] font-semibold text-espresso">Choisissez Wave ou Orange Money</h2>
                   <PaymentMethodSelector value={paymentMethod} onChange={setPaymentMethod} />
                   <div>
-                    <label htmlFor="cp-paiement" className="mb-1.5 block text-[13.5px] font-semibold text-espresso">
+                    <label htmlFor="cp-paiement" className="mb-2 block text-[13.5px] font-semibold text-espresso">
                       Numéro {paymentMethod}
                     </label>
                     <input
                       id="cp-paiement"
                       type="tel"
                       required
+                      autoComplete="tel-national"
+                      placeholder="Ex. : 77 000 00 00"
                       value={paymentPhone}
                       onChange={(e) => setPaymentPhone(e.target.value)}
                       className={champ}
                     />
                   </div>
-                  {reste > 0 && (
-                    <div className="rounded-[12px] bg-sand px-4 py-3 text-[13px] leading-relaxed text-[#5B452F]">
-                      Pour les meubles sur commande, vous payez 50 % aujourd’hui et le reste quand ils sont prêts, avant la
-                      livraison.
-                    </div>
-                  )}
-                  <div className="rounded-[12px] bg-[#EAF3EA] px-4 py-3 text-[13px] leading-relaxed text-[#2F6133]">
-                    Votre argent est bloqué sur SUNU MEUBLE et versé à chaque menuisier seulement quand vous confirmez sa
-                    livraison avec votre code. En cas de problème, vous êtes remboursé.
-                  </div>
+                  <p className="rounded-[10px] bg-[#EAF1E7] px-4 py-3 text-[14px] leading-[1.45] text-[#2F6133]">
+                    Le menuisier est payé seulement quand vous recevez votre meuble. En cas de problème, vous êtes remboursé.
+                  </p>
                 </div>
               )}
             </div>
@@ -322,14 +373,25 @@ export function CartCheckoutPage() {
             )}
             <button
               type="submit"
-              className="inline-flex h-[52px] items-center justify-center rounded-[12px] bg-ochre px-8 text-[15px] font-semibold text-white hover:bg-ochre-hover"
+              className="inline-flex h-[52px] items-center justify-center rounded-[12px] bg-ochre px-8 text-[15px] sm:min-w-[260px] font-semibold text-white hover:bg-ochre-hover"
             >
-              {etape === 1 ? 'Continuer vers le paiement' : `Payer · ${formatFcfa(aujourdhui)}`}
+              {etape === 1 ? 'Continuer vers le paiement' : 'Payer maintenant'}
             </button>
           </div>
         </form>
       </section>
       </div>
+      {validation && (
+        <FenetreValidation
+          methode={paymentMethod}
+          montant={aujourdhui}
+          annuler={() => setValidation(false)}
+          valider={() => {
+            setValidation(false)
+            payer()
+          }}
+        />
+      )}
     </>
   )
 }
