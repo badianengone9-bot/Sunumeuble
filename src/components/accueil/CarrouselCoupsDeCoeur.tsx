@@ -17,6 +17,13 @@ const ARC = {
   opacite: [1, 0.85, 0.55, 0],
 }
 const CARTE_L = 276
+/** Valeur de l'arc pour une distance au centre qui peut être décimale (pendant le glisser). */
+function arc(tableau: number[], distance: number) {
+  const a = Math.min(Math.abs(distance), 3)
+  const i = Math.floor(a)
+  const f = a - i
+  return tableau[i] + (tableau[Math.min(i + 1, 3)] - tableau[i]) * f
+}
 const DEFILEMENT = 4000
 
 function Carte({
@@ -114,12 +121,15 @@ export function CarrouselCoupsDeCoeur({ ouvrirProduit }: { ouvrirProduit: (p: Pr
   const { favoris, basculer } = useFavoris()
   const [zone, largeur] = useLargeur<HTMLDivElement>()
   const glisse = useRef<{ x: number; bouge: boolean } | null>(null)
+  // Décalage du doigt ou de la souris pendant le glisser : les cartes le suivent.
+  const [decalage, setDecalage] = useState(0)
+  const [glisseEnCours, setGlisseEnCours] = useState(false)
 
   useEffect(() => {
-    if (enPause || n < 2) return
+    if (enPause || glisseEnCours || n < 2) return
     const t = window.setTimeout(() => setCentre((c) => (c + 1) % n), DEFILEMENT)
     return () => window.clearTimeout(t)
-  }, [centre, enPause, n])
+  }, [centre, enPause, glisseEnCours, n])
 
   if (n === 0) return null
 
@@ -150,35 +160,58 @@ export function CarrouselCoupsDeCoeur({ ouvrirProduit }: { ouvrirProduit: (p: Pr
         }}
         onPointerMove={(e) => {
           const g = glisse.current
-          if (!g || g.bouge) return
+          if (!g) return
           const dx = e.clientX - g.x
-          if (Math.abs(dx) > 40) {
+          if (!g.bouge && Math.abs(dx) > 6) {
             g.bouge = true
-            aller(centre + (dx < 0 ? 1 : -1))
+            setGlisseEnCours(true)
+            e.currentTarget.setPointerCapture(e.pointerId)
           }
+          if (g.bouge) setDecalage(dx)
         }}
-        onPointerUp={() => (glisse.current = null)}
-        onPointerCancel={() => (glisse.current = null)}
+        onPointerUp={() => {
+          const g = glisse.current
+          if (g?.bouge) {
+            // On s'arrête sur la carte la plus proche (un petit geste suffit).
+            const pas = ARC.x[1] * ecart
+            const brut = -decalage / pas
+            const sauts = Math.abs(brut) < 0.15 ? 0 : Math.sign(brut) * Math.max(1, Math.round(Math.abs(brut)))
+            if (sauts) aller(centre + sauts)
+          }
+          setDecalage(0)
+          setGlisseEnCours(false)
+          // Laisse passer le clic qui suit le relâchement, puis oublie le geste.
+          window.setTimeout(() => (glisse.current = null), 0)
+        }}
+        onPointerCancel={() => {
+          glisse.current = null
+          setDecalage(0)
+          setGlisseEnCours(false)
+        }}
       >
         {produits.map((p, i) => {
           let d = i - centre
           if (d > n / 2) d -= n
           if (d < -n / 2) d += n
-          const a = Math.min(Math.abs(d), 3)
-          const s = Math.sign(d)
+          // Position continue : la carte suit le doigt pendant le glisser.
+          const pos = d + decalage / (ARC.x[1] * ecart)
+          const a = Math.min(Math.abs(pos), 3)
+          const s = Math.sign(pos)
           const visible = Math.abs(d) <= 2
           return (
             <div
               key={p.id}
-              className="absolute left-1/2 top-0 transition-[transform,opacity] duration-[600ms] ease-in-out will-change-transform"
+              className="absolute left-1/2 top-0 will-change-transform"
               style={{
                 width: CARTE_L,
                 marginLeft: -CARTE_L / 2,
-                transform: `translate(${s * ARC.x[a] * ecart}px, ${ARC.y[a] * ecart}px) rotate(${s * ARC.rotation[a]}deg) scale(${ARC.echelle[a] * taille})`,
+                transform: `translate3d(${s * arc(ARC.x, a) * ecart}px, ${arc(ARC.y, a) * ecart}px, 0) rotate(${s * arc(ARC.rotation, a)}deg) scale(${arc(ARC.echelle, a) * taille})`,
                 transformOrigin: 'center top',
-                opacity: ARC.opacite[a],
-                zIndex: 10 - a,
+                opacity: arc(ARC.opacite, a),
+                zIndex: 10 - Math.round(a),
                 pointerEvents: visible ? 'auto' : 'none',
+                transition: glisseEnCours ? 'none' : 'transform 700ms cubic-bezier(0.22, 0.61, 0.36, 1), opacity 700ms ease',
+                backfaceVisibility: 'hidden',
               }}
               aria-hidden={d !== 0}
               onClickCapture={(e) => {
