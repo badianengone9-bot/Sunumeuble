@@ -141,9 +141,9 @@ export function BanniereAccueil() {
             Fait main par des menuisiers du Sénégal
           </p>
           <h1 className="mt-3 font-display text-[40px] font-bold leading-[1.1] text-espresso sm:text-[54px]">
-            <span className={`transition-opacity duration-1000 ${pret ? 'opacity-100' : 'opacity-25'}`}>Le confort, </span>
+            <span className={`transition-opacity duration-1000 ${pret ? 'opacity-100' : 'opacity-25'}`}>Votre intérieur </span>
             <span className={`block transition-all duration-1000 ${pret ? 'translate-y-0 opacity-100' : 'translate-y-3 opacity-0'}`}>
-              façonné <span className="text-ochre">à la main.</span>
+              mérite un vrai <span className="text-ochre">savoir-faire.</span>
             </span>
           </h1>
           <p
@@ -269,12 +269,12 @@ export function BanniereAccueil() {
               style={{ transform: pret ? 'none' : 'translateY(30px)', transitionDuration: `${DUREE_ARRIVEE}ms` }}
             >
               <span className="transition-opacity" style={{ opacity: pret ? 1 : 0.25, transitionDuration: `${DUREE_ARRIVEE}ms` }}>
-                Le confort,
+                Votre intérieur
               </span>
               <span className="block transition-opacity" style={{ opacity: pret ? 1 : 0, transitionDuration: `${DUREE_ARRIVEE}ms` }}>
-                façonné
+                mérite un vrai
                 <br />
-                <span className="text-ochre">à la main.</span>
+                <span className="text-ochre">savoir-faire.</span>
               </span>
             </h1>
           </div>
