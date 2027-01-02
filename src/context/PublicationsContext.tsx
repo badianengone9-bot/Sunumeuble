@@ -390,7 +390,9 @@ export function PublicationsProvider({ children }: { children: ReactNode }) {
     // Other workshops' listings, once approved and if their account is verified.
     const others = demoPubs.flatMap((p) => {
       const artisan = artisans.find((a) => a.id === p.artisanId)
-      return online(p.status) && artisan ? [demoToProduct(p, artisan)] : []
+      // Exemples de l'espace administrateur : seules les annonces validées vont dans la boutique
+      // (l'annonce signalée reprend la photo d'un autre meuble et n'est pas dans la maquette V2).
+      return p.status === 'en-ligne' && artisan ? [demoToProduct(p, artisan)] : []
     })
     const created = site.filter((p) => !isCatalogueProduct(p.id))
     const existing = site.filter((p) => isCatalogueProduct(p.id))

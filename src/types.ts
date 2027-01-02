@@ -26,6 +26,12 @@ export interface Artisan {
   bio: string
   phone: string
   avatar: string
+  /** Phrase d'accroche du profil (maquette V2). */
+  slogan?: string
+  /** Compte TikTok de l'atelier, affiché sans lien. */
+  tiktok?: string
+  /** Grande photo de l'atelier pour le profil. */
+  portrait?: string
 }
 
 /** A client's review, shown on the carpenter's profile. */

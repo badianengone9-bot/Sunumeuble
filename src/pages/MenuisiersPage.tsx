@@ -1,173 +1,227 @@
+import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import {
-  ArrowRight,
-  ChevronRight,
-  MapPin,
-  Phone,
-  ShieldCheck,
-  Star,
-} from 'lucide-react'
+import { ArrowLeft, ChevronRight, Play, ShieldCheck, Star, X } from 'lucide-react'
 import { useArtisans, useCatalog, usePublications } from '../context/PublicationsContext'
-import { ArtisanReviews } from '../components/ArtisanReviews'
-import { ProductCard } from '../components/ProductCard'
+import { CarteMeuble } from '../components/CarteMeuble'
+import { useFavoris } from '../components/accueil/outils'
 import { NotFoundPage } from './NotFoundPage'
+import type { Product } from '../types'
 
+const note = (n: number) => n.toLocaleString('fr-FR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })
+
+function Etoiles({ n }: { n: number }) {
+  return (
+    <span className="text-[16px] tracking-[0.12em] text-ochre" aria-label={`${n} sur 5`}>
+      {'★'.repeat(n)}
+      <span className="text-[#E3D3BE]">{'★'.repeat(5 - n)}</span>
+    </span>
+  )
+}
+
+/** Profil du menuisier (maquette V2 · C13). */
 export function MenuisiersPage() {
   const { artisanId } = useParams()
   const navigate = useNavigate()
-  const products = useCatalog()
-  const allArtisans = useArtisans()
+  const catalogue = useCatalog()
+  const artisans = useArtisans()
   const { reviews } = usePublications()
+  const { favoris, basculer } = useFavoris()
+  const [video, setVideo] = useState<Product | null>(null)
 
-  // /menuisiers/:artisanId shows a single workshop profile.
-  const profile = artisanId ? allArtisans.find((a) => a.id === artisanId) : undefined
-  if (artisanId && !profile) return <NotFoundPage />
-  const artisans = profile ? [profile] : allArtisans
+  useEffect(() => {
+    if (!video) return
+    const touche = (e: KeyboardEvent) => e.key === 'Escape' && setVideo(null)
+    document.addEventListener('keydown', touche)
+    return () => document.removeEventListener('keydown', touche)
+  }, [video])
+
+  const artisan = artisans.find((a) => a.id === artisanId)
+  if (!artisan) return <NotFoundPage />
+
+  const realisations = catalogue.filter((p) => p.artisanId === artisan.id)
+  const videos = realisations.filter((p) => p.video)
+  const avis = reviews.filter((r) => r.artisanId === artisan.id)
+  const lieu = `${artisan.shortLocation.split(',')[0]} · Dakar`
+  // Sans grande photo de l'atelier : la première réalisation, avec le portrait du menuisier.
+  const photo = artisan.portrait ?? realisations[0]?.image
 
   return (
-    <>
-      <section className="bg-[#F3E9DC] pb-10 pt-10 md:pb-12 md:pt-12">
-        <div className="mx-auto max-w-[1160px] px-5 sm:px-8">
-          <nav
-            aria-label="Fil d'Ariane"
-            className="flex items-center gap-1.5 text-[13px] text-[#7A6650]"
-          >
-            <Link to="/" className="transition-colors hover:text-[#A5601A]">
-              Accueil
-            </Link>
-            <ChevronRight className="h-3.5 w-3.5" />
-            {profile ? (
-              <>
-                <span>Menuisiers</span>
-                <ChevronRight className="h-3.5 w-3.5" />
-                <span className="font-medium text-[#4B2F13]">{profile.name}</span>
-              </>
-            ) : (
-              <span className="font-medium text-[#4B2F13]">Menuisiers</span>
+    <div className="bg-[#FAF6F0]">
+      <div className="mx-auto max-w-[1280px] px-5 pb-20 pt-8 sm:px-8 lg:px-20">
+        <button
+          type="button"
+          onClick={() => (window.history.length > 1 ? navigate(-1) : navigate('/realisations'))}
+          className="inline-flex items-center gap-1.5 text-[15px] font-semibold text-ochre hover:text-ochre-hover"
+        >
+          <ArrowLeft className="h-4 w-4" />
+          Retour
+        </button>
+        <nav aria-label="Fil d’Ariane" className="mt-6 flex flex-wrap items-center gap-1.5 text-[14px] text-muted">
+          <Link to="/" className="hover:text-ochre">Accueil</Link>
+          <ChevronRight className="h-3.5 w-3.5" aria-hidden />
+          <Link to="/realisations" className="hover:text-ochre">Boutique</Link>
+          <ChevronRight className="h-3.5 w-3.5" aria-hidden />
+          <span className="text-espresso">{artisan.name}</span>
+        </nav>
+
+        <section className="mt-8 grid items-center gap-8 lg:grid-cols-[560px_minmax(0,1fr)] lg:gap-14">
+          <div className="relative aspect-[4/3] overflow-hidden rounded-[16px] bg-[#EFE3D2]">
+            {photo && <img src={photo} alt={artisan.portrait ? `${artisan.name} dans son atelier` : ''} className="h-full w-full object-cover" />}
+            {!artisan.portrait && (
+              <img
+                src={artisan.avatar}
+                alt={artisan.name}
+                className="absolute bottom-4 left-4 h-20 w-20 rounded-full border-4 border-white object-cover shadow-md"
+              />
             )}
-          </nav>
+          </div>
 
-          <h1 className="mt-3 font-display text-[40px] font-bold leading-tight text-[#4B2F13] sm:text-[48px]">
-            {profile ? profile.name : 'Nos menuisiers vérifiés'}
-          </h1>
-          <p className="mt-2.5 max-w-[600px] text-[15.5px] text-[#6B543E]">
-            {profile
-              ? `${profile.specialty} · ${profile.workshop}`
-              : 'Des ateliers sélectionnés à Dakar, Pikine et Rufisque pour leur savoir-faire et la qualité de leurs finitions.'}
-          </p>
-        </div>
-      </section>
-
-      <section className="mx-auto max-w-[1160px] space-y-12 px-5 pb-20 pt-12 sm:px-8">
-        {artisans.map((artisan) => {
-          const artisanProducts = products.filter(
-            (p) => p.artisanId === artisan.id,
-          )
-          return (
-            <div
-              key={artisan.id}
-              className="rounded-[22px] border border-[#E6DCCB] bg-white p-6 sm:p-8"
+          <div>
+            {artisan.verified && (
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-[#EAF1E7] px-3 py-1 text-[13px] font-semibold text-[#3F7D43]">
+                <ShieldCheck className="h-3.5 w-3.5" />
+                Atelier vérifié
+              </span>
+            )}
+            <p className="mt-4 text-[13px] font-semibold uppercase tracking-[0.04em] text-ochre">{lieu}</p>
+            <h1 className="mt-2 font-display text-[38px] font-bold leading-tight text-espresso sm:text-[44px]">{artisan.name}</h1>
+            <p className="mt-3 text-[18px] font-semibold text-espresso">{artisan.specialty}</p>
+            <p className="mt-3 text-[15px] text-muted">
+              {artisan.experienceYears} ans d’expérience · {realisations.length} réalisation{realisations.length > 1 ? 's' : ''}
+              {artisan.tiktok ? ` · TikTok ${artisan.tiktok}` : ''}
+            </p>
+            {avis.length > 0 && (
+              <p className="mt-2 flex items-center gap-1.5 text-[15px] font-semibold text-ochre">
+                <Star className="h-4 w-4 fill-ochre" />
+                {note(artisan.rating)} · {avis.length} avis vérifié{avis.length > 1 ? 's' : ''}
+              </p>
+            )}
+            {artisan.slogan && (
+              <p className="mt-4 font-display text-[22px] italic text-ochre">« {artisan.slogan} »</p>
+            )}
+            <p className="mt-3 max-w-[520px] text-[16px] leading-[1.55] text-muted">{artisan.bio}</p>
+            <Link
+              to={`/demande-sur-mesure?artisan=${artisan.id}`}
+              className="mt-6 inline-flex h-[52px] items-center rounded-[12px] bg-ochre px-8 text-[15px] font-semibold text-white hover:bg-ochre-hover"
             >
-              <div className="flex flex-col justify-between gap-4 border-b border-[#EFE6D8] pb-6 md:flex-row md:items-start">
-                <div className="flex flex-col gap-4 sm:flex-row sm:items-start">
-                  <img
-                    src={artisan.avatar}
-                    alt={artisan.name}
-                    className="h-20 w-20 shrink-0 rounded-full border-2 border-[#F3E9DC] object-cover"
-                  />
-                  <div>
-                    <div className="flex flex-wrap items-center gap-2.5">
-                      <h2 className="font-display text-[28px] font-bold text-[#4B2F13]">
-                        {profile ? (
-                          artisan.name
-                        ) : (
-                          <Link
-                            to={`/menuisiers/${artisan.id}`}
-                            className="transition-colors hover:text-[#A5601A]"
-                          >
-                            {artisan.name}
-                          </Link>
-                        )}
-                      </h2>
-                      {artisan.verified && (
-                        <span className="inline-flex items-center gap-1 rounded-full bg-[#F6E7D1] px-3 py-1 text-[12px] font-semibold text-[#3F7D43]">
-                          <ShieldCheck className="h-3.5 w-3.5" />
-                          Atelier vérifié
-                        </span>
-                      )}
-                    </div>
+              Faire une demande sur mesure
+            </Link>
+          </div>
+        </section>
 
-                    <p className="mt-1 text-[14px] font-semibold text-[#A5601A]">
-                      {artisan.specialty}
-                    </p>
-                    <p className="mt-2 max-w-[640px] text-[14.5px] leading-relaxed text-[#6B543E]">
-                      {artisan.bio}
-                    </p>
-
-                    <div className="mt-3 flex flex-wrap items-center gap-5 text-[13.5px] text-[#7A6650]">
-                      <span className="inline-flex items-center gap-1.5">
-                        <MapPin className="h-4 w-4 text-[#A5601A]" />
-                        {artisan.workshop}
-                      </span>
-                      <span className="inline-flex items-center gap-1.5">
-                        <Phone className="h-4 w-4 text-[#A5601A]" />
-                        {artisan.phone}
-                      </span>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="flex shrink-0 flex-col items-stretch gap-3 sm:items-end">
-                  <div className="rounded-[14px] bg-[#FBF8F3] px-4 py-2.5 text-center border border-[#E6DCCB]">
-                    <p className="flex items-center justify-center gap-1 text-[18px] font-bold text-[#4B2F13]">
-                      <Star className="h-4 w-4 fill-[#C9822A] text-[#C9822A]" />
-                      {artisan.reviewCount > 0 ? artisan.rating : 'Nouveau'}
-                    </p>
-                    <p className="text-[12px] text-[#7A6650]">
-                      {artisan.reviewCount > 0 && `${artisan.reviewCount} avis · `}
-                      {artisan.experienceYears} ans d’exp.
-                    </p>
-                  </div>
-                  <Link
-                    to={
-                      profile
-                        ? `/demande-sur-mesure?artisan=${artisan.id}`
-                        : `/menuisiers/${artisan.id}`
-                    }
-                    className="inline-flex h-10 items-center justify-center gap-1.5 rounded-[10px] bg-[#A5601A] px-4 text-[13.5px] font-semibold text-white hover:bg-[#8E5013]"
-                  >
-                    {profile ? 'Demander un devis' : 'Voir le profil'}
-                    <ArrowRight className="h-3.5 w-3.5" />
-                  </Link>
-                </div>
-              </div>
-
-              <div className="mt-6">
-                <p className="mb-4 text-[13.5px] font-semibold text-[#4B2F13]">
-                  {artisanProducts.length} réalisations publiées
-                </p>
-                <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
-                  {artisanProducts.map((product) => (
-                    <ProductCard
-                      key={product.id}
-                      product={product}
-                      onSelect={(p) => navigate(`/realisations/${p.id}`)}
-                    />
-                  ))}
-                </div>
-              </div>
-
-              {profile && (
-                <ArtisanReviews
-                  artisan={artisan}
-                  reviews={reviews.filter((r) => r.artisanId === artisan.id)}
+        <section className="mt-16">
+          <h2 className="font-display text-[30px] font-bold text-espresso sm:text-[32px]">Ses réalisations</h2>
+          {realisations.length ? (
+            <div className="-mx-5 mt-6 flex snap-x gap-4 overflow-x-auto px-5 pb-2 sm:mx-0 sm:grid sm:grid-cols-2 sm:overflow-visible sm:px-0 lg:grid-cols-4 lg:gap-2">
+              {realisations.map((p) => (
+                <CarteMeuble
+                  key={p.id}
+                  produit={p}
+                  favori={favoris.includes(p.id)}
+                  basculerFavori={() => basculer(p.id)}
+                  ouvrir={() => navigate(`/realisations/${p.id}`)}
+                  className="w-[260px] shrink-0 snap-start sm:w-auto"
                 />
-              )}
+              ))}
             </div>
-          )
-        })}
-      </section>
+          ) : (
+            <p className="mt-4 text-[15px] text-muted">Ce menuisier n’a pas encore publié de réalisation.</p>
+          )}
+        </section>
 
-    </>
+        {videos.length > 0 && (
+          <section className="mt-16">
+            <h2 className="font-display text-[30px] font-bold text-espresso sm:text-[32px]">Ses vidéos</h2>
+            <p className="mt-2 text-[14px] text-muted">Des vidéos courtes filmées dans l’atelier.</p>
+            <div className="mt-6 flex gap-4 overflow-x-auto pb-2">
+              {videos.map((p) => (
+                <button
+                  key={p.id}
+                  type="button"
+                  onClick={() => setVideo(p)}
+                  className="group relative aspect-[200/355] w-[200px] shrink-0 overflow-hidden rounded-[14px] bg-black text-left"
+                  aria-label={`Voir la vidéo : ${p.title}`}
+                >
+                  <img src={p.video!.poster} alt="" className="h-full w-full object-cover opacity-90 transition-transform duration-500 group-hover:scale-105" />
+                  <span className="absolute left-3 top-3 rounded-full bg-black/55 px-2 py-0.5 text-[11px] font-semibold text-white">
+                    {p.video!.duree}
+                  </span>
+                  <span className="absolute left-1/2 top-1/2 flex h-12 w-12 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-white/90 text-espresso">
+                    <Play className="h-5 w-5 fill-espresso" />
+                  </span>
+                  <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/70 to-transparent px-3 pb-3 pt-10 font-display text-[19px] font-bold text-white">
+                    {p.title.replace('Chambre à coucher', 'Chambre')}
+                  </span>
+                </button>
+              ))}
+            </div>
+          </section>
+        )}
+
+        <section className="mt-16">
+          <h2 className="font-display text-[30px] font-bold text-espresso sm:text-[32px]">Avis des clients</h2>
+          {avis.length ? (
+            <>
+              <p className="mt-2 flex items-center gap-1.5 text-[15px] text-muted">
+                <Star className="h-4 w-4 fill-ochre text-ochre" />
+                {note(artisan.rating)} · {avis.length} avis de clients
+              </p>
+              <ul className="mt-6 grid gap-4 md:grid-cols-3">
+                {avis.map((r) => (
+                  <li key={r.id} className="rounded-[14px] border border-[#EADFCF] bg-white px-6 py-5">
+                    <p className="flex flex-wrap items-center gap-2">
+                      <span className="text-[15px] font-semibold text-espresso">{r.clientName}</span>
+                      <span className="rounded-full bg-[#EAF1E7] px-2 py-0.5 text-[11px] font-semibold text-[#3F7D43]">Achat vérifié</span>
+                    </p>
+                    <p className="mt-1.5">
+                      <Etoiles n={r.rating} />
+                    </p>
+                    <p className="mt-2 text-[14px] leading-[1.45] text-espresso">{r.comment}</p>
+                    <p className="mt-2 text-[12px] text-muted">
+                      {r.furniture} · {r.date}
+                    </p>
+                  </li>
+                ))}
+              </ul>
+            </>
+          ) : (
+            <p className="mt-3 text-[15px] text-muted">Pas encore d’avis pour ce menuisier.</p>
+          )}
+        </section>
+      </div>
+
+      {video?.video && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={`Vidéo : ${video.title}`}
+          className="fixed inset-0 z-[60] flex items-center justify-center bg-[#1E1207]/90 p-4"
+          onClick={() => setVideo(null)}
+        >
+          <button
+            type="button"
+            onClick={() => setVideo(null)}
+            aria-label="Fermer la vidéo"
+            autoFocus
+            className="absolute right-4 top-4 flex h-11 w-11 items-center justify-center rounded-full bg-white/15 text-white hover:bg-white/25"
+          >
+            <X className="h-5 w-5" />
+          </button>
+          <div className="flex max-h-full flex-col items-center gap-3" onClick={(e) => e.stopPropagation()}>
+            <video
+              src={video.video.src}
+              poster={video.video.poster}
+              controls
+              autoPlay
+              playsInline
+              className="max-h-[80vh] w-auto max-w-full rounded-[14px] bg-black"
+            />
+            <Link to={`/realisations/${video.id}`} className="text-[14px] font-semibold text-white/90 underline underline-offset-2">
+              Voir le meuble : {video.title}
+            </Link>
+          </div>
+        </div>
+      )}
+    </div>
   )
 }
