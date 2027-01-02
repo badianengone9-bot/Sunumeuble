@@ -36,8 +36,15 @@ export function Header() {
         </Link>
 
         <nav aria-label="Navigation principale" className="hidden items-center gap-9 lg:flex">
-          {NAV_LINKS.map((link) => (
-            <NavLink key={link.to} to={link.to} end={link.end} className="group flex flex-col items-center gap-1.5">
+          {/* « Mes commandes » n'apparaît que si le client a déjà commandé (maquette V2). */}
+          {[...NAV_LINKS, ...(aDesCommandes ? [{ to: '/mes-commandes', label: 'Mes commandes', end: false }] : [])].map((link) => (
+            <NavLink
+              key={link.to}
+              to={link.to}
+              end={link.end}
+              // Sur petit ordinateur, « Mes commandes » reste accessible par l'icône du compte.
+              className={`group flex-col items-center gap-1.5 whitespace-nowrap ${link.to === '/mes-commandes' ? 'hidden xl:flex' : 'flex'}`}
+            >
               {({ isActive }) => (
                 <>
                   <span

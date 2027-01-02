@@ -143,7 +143,7 @@ export function FicheMeublePage() {
   const libelleCommande = dispo ? 'Acheter maintenant' : 'Commander · acompte 50 %'
 
   return (
-    <main className="bg-[#FAF6F0] pb-24 lg:pb-0">
+    <div className="bg-[#FAF6F0] pb-24 lg:pb-0">
       <div className="mx-auto max-w-[1280px] px-5 pt-8 sm:px-8 lg:px-20 lg:pt-10">
         <nav aria-label="Fil d’Ariane" className="flex flex-wrap items-center gap-1.5 text-[13.5px] text-muted">
           <Link to="/" className="hover:text-ochre">Accueil</Link>
@@ -253,7 +253,7 @@ export function FicheMeublePage() {
                   <button type="button" onClick={() => ajouter(produit.id)} className={btnPrincipal}>
                     Ajouter au panier
                   </button>
-                  <Link to={`/commander/${produit.id}`} className={btnSecondaire}>
+                  <Link to={`/commander/panier?produit=${produit.id}`} className={btnSecondaire}>
                     {libelleCommande}
                   </Link>
                 </>
@@ -372,7 +372,7 @@ export function FicheMeublePage() {
             Ajouter au panier
           </button>
           <Link
-            to={`/commander/${produit.id}`}
+            to={`/commander/panier?produit=${produit.id}`}
             className="flex h-12 flex-1 items-center justify-center rounded-[12px] border-[1.5px] border-espresso bg-white text-center text-[14px] font-semibold leading-tight text-espresso"
           >
             {dispo ? 'Acheter maintenant' : 'Commander'}
@@ -456,6 +456,6 @@ export function FicheMeublePage() {
           </div>
         </div>
       )}
-    </main>
+    </div>
   )
 }

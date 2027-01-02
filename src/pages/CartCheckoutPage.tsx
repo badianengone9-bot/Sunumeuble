@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Link, Navigate } from 'react-router-dom'
+import { Link, Navigate, useSearchParams } from 'react-router-dom'
 import { ArrowLeft, Check, Smartphone } from 'lucide-react'
 import { formatFcfa } from '../data/catalog'
 import { useArtisans } from '../context/PublicationsContext'
@@ -16,22 +16,6 @@ const champ =
 
 
 /** Commande de tout le panier : une adresse, un seul paiement, une commande par meuble. */
-/** Texte de confirmation adapté à ce qui a été commandé (un ou plusieurs meubles, un ou plusieurs menuisiers). */
-function messageConfirmation(creees: OrderItem[]): string {
-  const menuisiers = [...new Set(creees.map((o) => o.artisanName))]
-  const plusieursMeubles = creees.length > 1
-  const qui =
-    menuisiers.length > 1
-      ? `Votre commande a été transmise à ${menuisiers.slice(0, -1).join(', ')} et ${menuisiers[menuisiers.length - 1]} : chacun prépare son meuble.`
-      : `${menuisiers[0]} a reçu votre commande.`
-  const dispo = creees.some((o) => o.type === 'disponible')
-  const surCommande = creees.some((o) => o.type === 'sur-commande')
-  const quand = [
-    dispo ? `${plusieursMeubles && surCommande ? 'Les meubles disponibles vous seront livrés' : plusieursMeubles ? 'Vos meubles vous seront livrés' : 'Votre meuble vous sera livré'} dans 2 à 3 jours.` : '',
-    surCommande ? `Vous recevrez un SMS quand ${plusieursMeubles && dispo ? 'les meubles sur commande seront prêts' : plusieursMeubles ? 'vos meubles seront prêts' : 'votre meuble sera prêt'}.` : '',
-  ]
-  return [qui, ...quand].filter(Boolean).join(' ')
-}
 
 /** Fenêtre « Validez le paiement sur votre téléphone » (maquette Wave / Orange Money). Démonstration : validé au bout de 4 s. */
 function FenetreValidation({
@@ -94,7 +78,12 @@ function FenetreValidation({
 }
 
 export function CartCheckoutPage() {
-  const { detail, aujourdhui, reste } = useLignesPanier()
+  // « Acheter maintenant » depuis une fiche : /commander/panier?produit=<id>, le panier reste intact.
+  const [params] = useSearchParams()
+  const direct = params.get('produit')
+  const [achatDirect] = useState(() => (direct ? [{ productId: direct, quantite: 1 }] : undefined))
+  const { detail, aujourdhui, reste } = useLignesPanier(achatDirect)
+  const retour = direct ? `/realisations/${direct}` : '/panier'
   const { vider } = usePanier()
   const { addOrder } = useOrders()
   const artisans = useArtisans()
@@ -110,7 +99,7 @@ export function CartCheckoutPage() {
   const [validation, setValidation] = useState(false)
   const [creees, setCreees] = useState<OrderItem[]>([])
 
-  if (etape !== 3 && detail.length === 0) return <Navigate to="/panier" replace />
+  if (etape !== 3 && detail.length === 0) return <Navigate to={retour} replace />
 
   const haut = () => window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior })
 
@@ -139,57 +128,76 @@ export function CartCheckoutPage() {
       })
     })
     setCreees(commandes)
-    vider()
+    if (!achatDirect) vider()
     setEtape(3)
     haut()
   }
 
   if (etape === 3) {
+    const surCommande = creees.some((o) => o.type === 'sur-commande')
     return (
       <>
         <Header />
-        <section className="mx-auto max-w-[760px] px-5 pb-24 pt-12 sm:px-8">
-          <div className="flex h-12 w-12 items-center justify-center rounded-full bg-[#EAF3EA] text-available">
-            <Check className="h-6 w-6" strokeWidth={2.5} />
-          </div>
-          <p className="mt-5 text-[12px] font-bold uppercase tracking-[0.09em] text-ochre">Paiement reçu</p>
-          <h1 className="mt-1.5 font-display text-[34px] font-bold leading-tight text-espresso sm:text-[42px]">
-            Commande confirmée !
-          </h1>
-          <p className="mt-2.5 text-[15px] leading-relaxed text-muted">
-            {messageConfirmation(creees)}
-          </p>
-          <ul className="mt-7 divide-y divide-[#EFE6D8] rounded-[18px] border border-[#E6DCCB] bg-white">
-            {creees.map((o) => (
-              <li key={o.id} className="flex items-center gap-4 p-4">
-                {o.image && <img src={o.image} alt="" className="h-14 w-18 shrink-0 rounded-[10px] object-cover" />}
-                <div className="min-w-0 flex-1">
-                  <p className="text-[15px] font-bold text-espresso">{o.title}</p>
-                  <p className="text-[13px] text-muted">
-                    N° {o.id} · {o.artisanName} · {formatFcfa(o.paidAmountFcfa)} payés
-                  </p>
-                </div>
-                <Link to={`/mes-commandes/${o.id}`} className="shrink-0 text-[13.5px] font-semibold text-ochre hover:text-ochre-hover">
-                  Suivre
-                </Link>
-              </li>
-            ))}
-          </ul>
-          <div className="mt-7 flex flex-col justify-between gap-3 sm:flex-row">
-            <Link
-              to="/realisations"
-              className="inline-flex h-12 items-center justify-center rounded-[10px] border border-espresso bg-white px-7 text-[14.5px] font-semibold text-espresso hover:bg-sand"
-            >
-              Retour à la boutique
-            </Link>
-            <Link
-              to="/mes-commandes"
-              className="inline-flex h-12 items-center justify-center rounded-[10px] bg-ochre px-9 text-[14.5px] font-semibold text-white hover:bg-ochre-hover"
-            >
-              Voir mes commandes
-            </Link>
-          </div>
-        </section>
+        <div className="bg-[#FAF6F0]">
+          <section className="mx-auto max-w-[720px] px-5 pb-24 pt-10 sm:px-0">
+            <span className="flex h-16 w-16 items-center justify-center rounded-full bg-[#EAF1E7] text-[#3F7D43]">
+              <Check className="h-7 w-7" strokeWidth={2.5} />
+            </span>
+            <h1 className="mt-6 font-display text-[36px] font-bold leading-tight text-espresso sm:text-[44px]">
+              Commande confirmée !
+            </h1>
+            <p className="mt-4 text-[14px] leading-[1.5] text-muted">
+              Un code de livraison par meuble : donnez-le au menuisier quand il vous livre.
+              {surCommande && ' Pour un meuble sur commande, le code vous est envoyé quand vous payez le reste.'}
+            </p>
+            <ul className="mt-7 space-y-3">
+              {creees.map((o) => {
+                const dispo = o.type === 'disponible'
+                const reste = (o.totalPriceFcfa ?? 0) - o.paidAmountFcfa
+                return (
+                  <li key={o.id} className="flex flex-wrap items-center gap-4 rounded-[16px] border border-[#EADFCF] bg-white p-4 sm:flex-nowrap sm:px-5">
+                    {o.image && <img src={o.image} alt="" className="h-[72px] w-[84px] shrink-0 rounded-[10px] object-cover" />}
+                    <div className="min-w-0 flex-1">
+                      <p className="text-[15px] font-semibold text-espresso">
+                        {o.title.replace(' · sur commande', '')} · {o.artisanName}
+                      </p>
+                      <p className="mt-0.5 text-[13px] text-muted">
+                        {dispo
+                          ? `${formatFcfa(o.paidAmountFcfa)} payés`
+                          : `Acompte de ${formatFcfa(o.paidAmountFcfa)} payé · reste ${formatFcfa(reste)} à payer quand il sera prêt`}
+                      </p>
+                      <p className={`mt-0.5 text-[13px] ${dispo ? 'text-available' : 'text-order-text'}`}>
+                        {dispo ? 'Livraison estimée : 2 à 3 jours' : `En fabrication · environ ${o.leadTimeDays ?? 15} jours`}
+                      </p>
+                    </div>
+                    <div className="w-full rounded-[10px] bg-[#F5EDE2] px-4 py-2 text-center sm:w-auto sm:shrink-0">
+                      <p className="text-[11px] text-muted">Code de livraison</p>
+                      {dispo && o.deliveryCode ? (
+                        <p className="text-[20px] font-bold tracking-[0.3em] text-espresso tabular-nums">{o.deliveryCode}</p>
+                      ) : (
+                        <p className="text-[11px] font-semibold text-order-text">Envoyé au paiement du reste</p>
+                      )}
+                    </div>
+                  </li>
+                )
+              })}
+            </ul>
+            <div className="mt-9 flex flex-col-reverse justify-between gap-3 sm:flex-row">
+              <Link
+                to="/realisations"
+                className="inline-flex h-[52px] items-center justify-center rounded-[12px] border-[1.5px] border-espresso bg-white px-8 text-[15px] font-semibold text-espresso hover:bg-sand"
+              >
+                Continuer mes achats
+              </Link>
+              <Link
+                to={creees.length === 1 ? `/mes-commandes/${creees[0].id}` : '/mes-commandes'}
+                className="inline-flex h-[52px] items-center justify-center rounded-[12px] bg-ochre px-8 text-[15px] font-semibold text-white hover:bg-ochre-hover"
+              >
+                Suivre ma commande
+              </Link>
+            </div>
+          </section>
+        </div>
       </>
     )
   }
@@ -200,9 +208,9 @@ export function CartCheckoutPage() {
       <div className="bg-[#FAF6F0]">
       <section className="mx-auto max-w-[1160px] px-5 pb-20 pt-9 sm:px-8">
         {etape === 1 ? (
-          <Link to="/panier" className="inline-flex items-center gap-1.5 text-[13.5px] font-semibold text-ochre hover:text-ochre-hover">
+          <Link to={retour} className="inline-flex items-center gap-1.5 text-[13.5px] font-semibold text-ochre hover:text-ochre-hover">
             <ArrowLeft className="h-4 w-4" />
-            Retour au panier
+            {achatDirect ? 'Retour au meuble' : 'Retour au panier'}
           </Link>
         ) : (
           <button
@@ -357,7 +365,7 @@ export function CartCheckoutPage() {
           <div className="mt-8 flex flex-col-reverse justify-between gap-3 sm:flex-row">
             {etape === 1 ? (
               <Link
-                to="/panier"
+                to={retour}
                 className="inline-flex h-[52px] min-w-[180px] items-center justify-center rounded-[12px] border-[1.5px] border-espresso bg-white px-10 text-[15px] font-semibold text-espresso hover:bg-sand"
               >
                 Retour

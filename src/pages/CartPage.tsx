@@ -16,8 +16,10 @@ export interface LigneDetaillee {
 }
 
 /** Les lignes du panier avec leur fiche et leurs montants (les fiches retirées sont ignorées). */
-export function useLignesPanier() {
-  const { lignes } = usePanier()
+/** Lignes du panier avec prix. `direct` : achat immédiat d'un seul meuble, sans toucher au panier. */
+export function useLignesPanier(direct?: LignePanier[]) {
+  const { lignes: panier } = usePanier()
+  const lignes = direct ?? panier
   const catalogue = useCatalog()
   return useMemo(() => {
     const detail: LigneDetaillee[] = lignes.flatMap((l) => {
@@ -143,7 +145,7 @@ export function CartPage() {
   }
 
   return (
-    <main className="bg-[#FAF6F0]">
+    <div className="bg-[#FAF6F0]">
       <div className="mx-auto max-w-[1280px] px-5 pb-20 pt-8 sm:px-8 lg:px-20 lg:pt-10">
         <nav aria-label="Fil d’Ariane" className="flex items-center gap-1.5 text-[13px] text-muted">
           <Link to="/" className="hover:text-ochre">Accueil</Link>
@@ -267,6 +269,6 @@ export function CartPage() {
           </div>
         )}
       </div>
-    </main>
+    </div>
   )
 }

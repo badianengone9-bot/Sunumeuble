@@ -172,14 +172,6 @@ function AppLayout() {
             }
           />
           <Route
-            path="/commander/:productId"
-            element={
-              <RequireClient purchase>
-                <CheckoutPage />
-              </RequireClient>
-            }
-          />
-          <Route
             path="/commander/devis/:quoteOrderId"
             element={
               <RequireClient purchase>
