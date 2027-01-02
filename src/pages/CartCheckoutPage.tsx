@@ -105,10 +105,13 @@ export function CartCheckoutPage() {
 
   function payer() {
     const address = { fullName, phone, neighborhood, landmark }
+    // Un seul numéro pour toute la commande (maquette « Commande n° SM-2430 »).
+    const commandeId = `SM-${Math.floor(2430 + Math.random() * 7500)}`
     const commandes = detail.map(({ produit, quantite, total: t, aujourdhui: a }) => {
       const surCommande = produit.availability === 'sur-commande'
       const artisan = artisans.find((x) => x.id === produit.artisanId)
       return addOrder({
+        commandeId,
         title: `${produit.title}${quantite > 1 ? ` × ${quantite}` : ''}${surCommande ? ' · sur commande' : ''}`,
         artisanId: produit.artisanId,
         artisanName: produit.artisanName,
@@ -190,7 +193,7 @@ export function CartCheckoutPage() {
                 Continuer mes achats
               </Link>
               <Link
-                to={creees.length === 1 ? `/mes-commandes/${creees[0].id}` : '/mes-commandes'}
+                to={`/mes-commandes/commande/${creees[0]?.commandeId}`}
                 className="inline-flex h-[52px] items-center justify-center rounded-[12px] bg-ochre px-8 text-[15px] font-semibold text-white hover:bg-ochre-hover"
               >
                 Suivre ma commande

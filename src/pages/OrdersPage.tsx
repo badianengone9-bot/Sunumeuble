@@ -129,7 +129,8 @@ export function OrdersPage() {
           const isHighlighted = order.isNew === true
           const reviewPublished = order.status === 'livree' && !!order.review
 
-          let actionTo = `/mes-commandes/${order.id}`
+          // Commande passée depuis le panier : suivi de toute la commande (maquette C08).
+          let actionTo = order.commandeId ? `/mes-commandes/commande/${order.commandeId}` : `/mes-commandes/${order.id}`
           let actionLabel = 'Suivre'
           let actionPrimary = false
 

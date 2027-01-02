@@ -11,6 +11,7 @@ import { CartCheckoutPage } from './pages/CartCheckoutPage'
 import { CartProvider } from './context/CartContext'
 import { HomePage } from './pages/HomePage'
 import { FicheMeublePage } from './pages/FicheMeublePage'
+import { SuiviCommandePage } from './pages/SuiviCommandePage'
 import { RealisationsPage } from './pages/RealisationsPage'
 import { MenuisiersPage } from './pages/MenuisiersPage'
 import { CustomRequestPage } from './pages/CustomRequestPage'
@@ -137,6 +138,14 @@ function AppLayout() {
             element={
               <RequireClient>
                 <OrdersPage />
+              </RequireClient>
+            }
+          />
+          <Route
+            path="/mes-commandes/commande/:commandeId"
+            element={
+              <RequireClient>
+                <SuiviCommandePage />
               </RequireClient>
             }
           />

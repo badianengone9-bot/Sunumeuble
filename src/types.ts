@@ -102,6 +102,8 @@ export interface ProblemDecision {
 
 export interface OrderItem {
   id: string
+  /** Numéro de la commande (un paiement) qui regroupe plusieurs meubles. */
+  commandeId?: string
   /** Owner (client account). No owner: the demonstration client's order. */
   clientId?: string
   date: string

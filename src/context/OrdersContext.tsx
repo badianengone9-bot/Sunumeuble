@@ -49,6 +49,7 @@ function generateCode(): string {
 }
 
 const STORAGE_KEY = 'sunu-meuble:orders:v1'
+const idsDonnes = new Set<string>()
 
 /**
  * Image URLs are build-specific (hashed by Vite), so after loading saved
@@ -109,7 +110,9 @@ export function OrdersProvider({ children }: { children: ReactNode }) {
     let id: string
     do {
       id = `SM-${Math.floor(2420 + Math.random() * 7500)}`
-    } while (orders.some((o) => o.id === id))
+    } while (orders.some((o) => o.id === id) || idsDonnes.has(id))
+    // Plusieurs meubles commandés d'un coup : l'état n'est pas encore à jour entre deux appels.
+    idsDonnes.add(id)
     const created: OrderItem = {
       ...input,
       id,
