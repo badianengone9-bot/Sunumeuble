@@ -111,7 +111,6 @@ export function Header() {
               { to: '/realisations?recherche=1', label: 'Rechercher', end: false },
               { to: '/mes-favoris', label: 'Mes favoris', end: false },
               ...(aDesCommandes ? [{ to: '/mes-commandes', label: 'Mes commandes', end: false }] : []),
-              { to: '/menuisiers', label: 'Nos menuisiers', end: false },
             ].map((link) => (
               <NavLink
                 key={link.to}

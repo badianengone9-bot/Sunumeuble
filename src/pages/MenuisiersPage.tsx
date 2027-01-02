@@ -38,12 +38,7 @@ export function MenuisiersPage() {
             <ChevronRight className="h-3.5 w-3.5" />
             {profile ? (
               <>
-                <Link
-                  to="/menuisiers"
-                  className="transition-colors hover:text-[#A5601A]"
-                >
-                  Menuisiers
-                </Link>
+                <span>Menuisiers</span>
                 <ChevronRight className="h-3.5 w-3.5" />
                 <span className="font-medium text-[#4B2F13]">{profile.name}</span>
               </>

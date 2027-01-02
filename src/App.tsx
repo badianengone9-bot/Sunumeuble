@@ -104,7 +104,8 @@ function AppLayout() {
               </RequireClient>
             }
           />
-          <Route path="/menuisiers" element={<MenuisiersPage />} />
+          {/* La liste des menuisiers n'existe pas dans la maquette V2 : on renvoie vers la boutique. */}
+          <Route path="/menuisiers" element={<Navigate to="/realisations" replace />} />
           <Route path="/menuisiers/:artisanId" element={<MenuisiersPage />} />
           <Route
             path="/demande-sur-mesure"
