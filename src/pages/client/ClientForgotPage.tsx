@@ -44,10 +44,10 @@ export function ClientForgotPage() {
     <AuthShell
       eyebrow="Mot de passe oublié"
       title="Mot de passe oublié"
-      subtitle="Entrez votre numéro. Nous vous envoyons un code par SMS pour créer un nouveau mot de passe."
+      subtitle="Entrez votre numéro pour recevoir un code."
       below={<PasswordNote />}
     >
-      <form onSubmit={handleSubmit} noValidate className="space-y-4">
+      <form onSubmit={handleSubmit} noValidate className="space-y-7 sm:space-y-9">
         <Field id="forgot-phone" label="Numéro de téléphone (+221)" error={error}>
           <PhoneInput
             id="forgot-phone"

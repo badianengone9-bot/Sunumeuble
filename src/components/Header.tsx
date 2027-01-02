@@ -77,7 +77,7 @@ export function Header() {
             )}
           </NavLink>
           <Link
-            to={client ? '/mes-commandes' : '/connexion'}
+            to={client ? '/mon-compte' : '/connexion'}
             className={icone}
             aria-label={client ? `Mon compte (${client.name})` : 'Me connecter'}
           >
@@ -111,6 +111,7 @@ export function Header() {
               { to: '/realisations?recherche=1', label: 'Rechercher', end: false },
               { to: '/mes-favoris', label: 'Mes favoris', end: false },
               ...(aDesCommandes ? [{ to: '/mes-commandes', label: 'Mes commandes', end: false }] : []),
+              ...(client ? [{ to: '/mon-compte', label: 'Mon compte', end: false }] : [{ to: '/connexion', label: 'Me connecter', end: false }]),
             ].map((link) => (
               <NavLink
                 key={link.to}

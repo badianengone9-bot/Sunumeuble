@@ -27,7 +27,7 @@ export function useAuthTarget() {
   const [params] = useSearchParams()
   const retour = safeReturn(params.get('retour'))
   const achat = params.get('achat') === '1'
-  const destination = retour ?? '/mes-commandes'
+  const destination = retour ?? '/mon-compte'
   /** An account page, keeping the target. */
   function link(path: string) {
     const next = new URLSearchParams()
@@ -160,7 +160,7 @@ export function PhoneInput({
       autoComplete="tel-national"
       value={formatLocal(digits)}
       onChange={(e) => onChange(toLocalDigits(e.target.value))}
-      placeholder="77 000 00 00"
+      placeholder="Ex. : 77 000 00 00"
       aria-invalid={invalid || undefined}
       aria-describedby={invalid ? `${id}-error` : undefined}
       className={`${inputClass} tabular-nums ${invalid ? 'border-[#B23A2B] focus:border-[#B23A2B]' : ''}`}
@@ -327,7 +327,7 @@ export function CodeInput({
             }
           }}
           onFocus={(e) => e.target.select()}
-          className={`h-[68px] w-14 rounded-[12px] border bg-white text-center text-[26px] font-bold text-[#4B2F13] focus:outline-none sm:w-16 ${
+          className={`h-14 w-[52px] rounded-[10px] border-[1.5px] bg-white text-center text-[24px] font-bold text-[#4B2F13] focus:outline-none ${
             invalid ? 'border-[#B23A2B]' : 'border-[#E6DCCB] focus:border-[#A5601A]'
           }`}
         />
@@ -341,19 +341,19 @@ export function CodeInput({
 export function SmsPopup({ visible, onClose }: { visible: boolean; onClose: () => void }) {
   if (!visible) return null
   return (
-    <div className="pointer-events-none fixed inset-x-0 top-4 z-50 flex justify-center px-4">
+    <div className="pointer-events-none fixed inset-x-0 top-4 z-50 flex justify-center px-4 sm:inset-x-auto sm:right-6 sm:top-[92px] sm:px-0">
       <div
         role="status"
-        className="pointer-events-auto flex w-full max-w-[571px] items-center gap-4 rounded-[18px] bg-[#2A1A0B] px-5 py-4 shadow-[0_8px_24px_rgba(42,26,11,0.35)]"
+        className="pointer-events-auto flex w-full max-w-[571px] items-center gap-3.5 rounded-[14px] bg-[#2A1A0B] px-4 py-3 sm:w-auto shadow-[0_8px_24px_rgba(42,26,11,0.35)]"
       >
-        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[12px] bg-[#4F7A45] text-white">
+        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] bg-[#4F7A45] text-white">
           <MessageSquare className="h-5 w-5" aria-hidden="true" />
         </span>
         <div className="min-w-0 flex-1">
-          <p className="text-[14px] font-semibold text-[#FAF6EF]">
+          <p className="text-[13px] font-semibold text-[#FAF6EF]">
             SMS · SUNU MEUBLE · maintenant
           </p>
-          <p className="mt-0.5 text-[15px] leading-snug text-[#F3E6D0]">
+          <p className="mt-0.5 text-[13.5px] leading-snug text-[#F3E6D0]">
             Votre code de vérification est 4827. Ne le partagez avec personne.
           </p>
         </div>

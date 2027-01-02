@@ -77,7 +77,7 @@ export function ClientLoginPage() {
       <GoogleButton onClick={loginWithGoogle} />
       <OrDivider />
 
-      <form onSubmit={handleSubmit} noValidate className="space-y-5">
+      <form onSubmit={handleSubmit} noValidate className="space-y-7 sm:space-y-9">
         <Field id="login-phone" label="Numéro de téléphone (+221)" error={phoneError}>
           <PhoneInput
             id="login-phone"

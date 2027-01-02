@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { Check, ChevronRight, PackageCheck, ShieldCheck } from 'lucide-react'
 import { useOrders } from '../context/OrdersContext'
+import { useArtisans } from '../context/PublicationsContext'
 import { formatFcfa } from '../data/catalog'
 import { Toast } from '../components/Toast'
 import { NotFoundPage } from './NotFoundPage'
@@ -70,15 +71,22 @@ export function SuiviCommandePage() {
   const { orders, updateOrderStatus } = useOrders()
   const [aConfirmer, setAConfirmer] = useState<OrderItem | null>(null)
   const [message, setMessage] = useState<string | null>(null)
+  // Fenêtre « Contacter <menuisier> » : appel ou WhatsApp.
+  const [contact, setContact] = useState<OrderItem | null>(null)
+  const artisans = useArtisans()
 
   const meubles = orders.filter((o) => o.commandeId === commandeId)
 
   useEffect(() => {
-    if (!aConfirmer) return
-    const touche = (e: KeyboardEvent) => e.key === 'Escape' && setAConfirmer(null)
+    if (!aConfirmer && !contact) return
+    const touche = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return
+      setAConfirmer(null)
+      setContact(null)
+    }
     document.addEventListener('keydown', touche)
     return () => document.removeEventListener('keydown', touche)
-  }, [aConfirmer])
+  }, [aConfirmer, contact])
 
   if (!meubles.length) return <NotFoundPage />
 
@@ -193,6 +201,13 @@ export function SuiviCommandePage() {
                       Laisser un avis
                     </Link>
                   )}
+                  <button
+                    type="button"
+                    onClick={() => setContact(o)}
+                    className="text-[14px] font-semibold text-espresso underline-offset-2 hover:text-ochre hover:underline"
+                  >
+                    Contacter le menuisier
+                  </button>
                   {o.status !== 'livree' && o.status !== 'probleme-signale' && o.status !== 'remboursee' && (
                     <Link to={`/mes-commandes/${o.id}/signaler`} className="text-[14px] font-semibold text-ochre hover:text-ochre-hover">
                       Signaler un problème
@@ -257,6 +272,47 @@ export function SuiviCommandePage() {
           </div>
         </div>
       )}
+      {contact && (() => {
+        const tel = (artisans.find((a) => a.id === contact.artisanId)?.phone ?? '').replace(/\D/g, '')
+        const numero = tel.startsWith('221') ? tel : `221${tel}`
+        return (
+          <div className="fixed inset-0 z-[60] flex items-center justify-center bg-[#2C1A09]/50 p-4" onClick={() => setContact(null)}>
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="contact-titre"
+              onClick={(e) => e.stopPropagation()}
+              className="w-full max-w-[400px] rounded-[20px] bg-white p-7 shadow-[0_24px_60px_rgba(46,28,11,0.25)]"
+            >
+              <h2 id="contact-titre" className="font-display text-[22px] font-bold text-espresso">
+                Contacter {contact.artisanName}
+              </h2>
+              <p className="mt-2 text-[14px] text-muted">Le menuisier vous répond directement. Choisissez comment le joindre.</p>
+              <div className="mt-4 flex flex-col gap-3">
+                <a href={`tel:+${numero}`} className="flex h-11 items-center justify-center rounded-[10px] bg-ochre text-[14px] font-semibold text-white hover:bg-ochre-hover">
+                  Appeler le menuisier
+                </a>
+                <a
+                  href={`https://wa.me/${numero}?text=${encodeURIComponent(`Bonjour, je vous écris au sujet de ma commande ${contact.commandeId ?? contact.id} (${nomDuMeuble(contact)}) sur SUNU MEUBLE.`)}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="flex h-11 items-center justify-center rounded-[10px] bg-[#3F7D43] text-[14px] font-semibold text-white hover:bg-[#346A38]"
+                >
+                  Écrire sur WhatsApp
+                </a>
+                <button
+                  type="button"
+                  autoFocus
+                  onClick={() => setContact(null)}
+                  className="h-11 rounded-[10px] border-[1.5px] border-espresso bg-white text-[14px] font-semibold text-espresso hover:bg-sand"
+                >
+                  Fermer
+                </button>
+              </div>
+            </div>
+          </div>
+        )
+      })()}
       {message && <Toast message={message} duration={3500} onDone={() => setMessage(null)} />}
     </div>
   )

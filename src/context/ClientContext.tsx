@@ -9,10 +9,12 @@ import {
 } from 'react'
 import {
   CLIENT_SESSION_KEY,
+  changeClientPassword,
   checkClientLogin,
   completeRegistration,
   demoClient,
   readSessionClient,
+  updateClientInfo,
   writeSession,
   type AuthResult,
   type ClientProfile,
@@ -28,6 +30,9 @@ interface ClientContextValue {
   /** The SMS code was right: create the account and sign in. */
   finishRegistration: () => Promise<AuthResult>
   logout: () => void
+  /** Mon compte : enregistre nom, numéro et adresse. */
+  updateInfo: (info: { name: string; phone: string; address: string }) => Promise<AuthResult>
+  changePassword: (actuel: string, nouveau: string) => Promise<AuthResult>
   /** True just after the client chose to sign out (so a protected page leads home, not to the sign-in). */
   justLoggedOut: () => boolean
 }
@@ -71,6 +76,16 @@ export function ClientProvider({ children }: { children: ReactNode }) {
         loggedOutAt.current = Date.now()
         writeSession(null)
         setClient(null)
+      },
+      async updateInfo(info) {
+        if (!client) return { ok: false, error: 'Reconnectez-vous.' }
+        const result = await updateClientInfo(client.id, info)
+        if (result.ok) setClient(result.value)
+        return result
+      },
+      async changePassword(actuel, nouveau) {
+        if (!client) return { ok: false, error: 'Reconnectez-vous.' }
+        return changeClientPassword(client.id, actuel, nouveau)
       },
       justLoggedOut: () => Date.now() - loggedOutAt.current < 2000,
     }

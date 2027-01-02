@@ -50,7 +50,7 @@ export function ClientVerifyPage() {
       <AuthShell
         eyebrow="Nouveau client"
         title="Vérifiez votre numéro"
-        subtitle={`Un code à 4 chiffres a été envoyé par SMS au ${formatSenegalPhone(pending.phone)}. Il sert à vérifier votre numéro pour la livraison.`}
+        subtitle={`Nous avons envoyé un code au ${formatSenegalPhone(pending.phone)}.`}
       >
         <form onSubmit={handleSubmit} noValidate className="space-y-4">
           <div>
@@ -72,7 +72,11 @@ export function ClientVerifyPage() {
 
           <ResendTimer onResend={sms.resend} />
 
-          <button type="submit" disabled={busy} className={primaryButtonClass}>
+          <button
+            type="submit"
+            disabled={busy || code.length < 4}
+            className={`${primaryButtonClass} disabled:cursor-not-allowed disabled:bg-[#D9B996] disabled:opacity-100`}
+          >
             Vérifier mon numéro
           </button>
 

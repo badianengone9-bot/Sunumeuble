@@ -9,14 +9,12 @@ import {
 } from '../../lib/clientAccounts'
 import {
   AuthShell,
-  CodeInput,
   Field,
-  FieldError,
   PasswordInput,
   PasswordNote,
   ResendTimer,
   SmsPopup,
-  labelClass,
+  inputClass,
   primaryButtonClass,
   useAuthTarget,
   useSmsPopup,
@@ -71,20 +69,26 @@ export function ClientNewPasswordPage() {
         subtitle="Tapez le code reçu par SMS, puis choisissez un nouveau mot de passe."
         below={<PasswordNote />}
       >
-        <form onSubmit={handleSubmit} noValidate className="space-y-4">
+        <form onSubmit={handleSubmit} noValidate className="space-y-7 sm:space-y-9">
           <div>
-            <p className={labelClass}>Code reçu par SMS</p>
-            <CodeInput
-              value={code}
-              onChange={(v) => {
-                setCode(v)
-                setCodeError(null)
-              }}
-              invalid={!!codeError}
-              describedBy="new-code-error"
-              autoFocus
-            />
-            <FieldError id="new-code-error">{codeError}</FieldError>
+            <Field id="new-code" label="Code reçu par SMS" error={codeError}>
+              <input
+                id="new-code"
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                maxLength={4}
+                autoFocus
+                value={code}
+                onChange={(e) => {
+                  setCode(e.target.value.replace(/\D/g, '').slice(0, 4))
+                  setCodeError(null)
+                }}
+                placeholder="Ex. : 4 8 2 7"
+                aria-invalid={!!codeError || undefined}
+                aria-describedby={codeError ? 'new-code-error' : undefined}
+                className={`${inputClass} tracking-[0.5em] ${codeError ? 'border-[#B23A2B]' : ''}`}
+              />
+            </Field>
             <div className="mt-3">
               <ResendTimer onResend={sms.resend} />
             </div>

@@ -39,7 +39,7 @@ export function ClientRegisterPage() {
   const [pending] = useState(readPendingRegistration)
   const [name, setName] = useState(pending?.name ?? '')
   const [phone, setPhone] = useState(pending?.phone ?? '')
-  const [email, setEmail] = useState(pending?.email ?? '')
+  const email = pending?.email ?? ''
   const [password, setPassword] = useState('')
   const [errors, setErrors] = useState<Errors>({})
   const [busy, setBusy] = useState(false)
@@ -77,12 +77,12 @@ export function ClientRegisterPage() {
     <AuthShell
       eyebrow="Nouveau client"
       title="Créer mon compte"
-      subtitle="Quelques informations suffisent. Votre numéro sert pour la livraison et les SMS de suivi."
+      subtitle="Votre numéro sert pour la livraison."
     >
       <GoogleButton onClick={loginWithGoogle} />
       <OrDivider />
 
-      <form onSubmit={handleSubmit} noValidate className="space-y-4">
+      <form onSubmit={handleSubmit} noValidate className="space-y-7 sm:space-y-9">
         <Field id="reg-name" label="Nom complet" error={errors.name}>
           <input
             id="reg-name"
@@ -93,7 +93,7 @@ export function ClientRegisterPage() {
               setName(e.target.value)
               clear('name')
             }}
-            placeholder="Ex. Aïssatou Diallo"
+            placeholder="Ex. : Aïssatou Diallo"
             aria-invalid={!!errors.name || undefined}
             aria-describedby={errors.name ? 'reg-name-error' : undefined}
             className={`${inputClass} ${errors.name ? 'border-[#B23A2B] focus:border-[#B23A2B]' : ''}`}
@@ -110,22 +110,6 @@ export function ClientRegisterPage() {
             invalid={!!errors.phone}
           />
         </Field>
-        <Field id="reg-email" label="Adresse e-mail (facultatif)" error={errors.email}>
-          <input
-            id="reg-email"
-            type="email"
-            autoComplete="email"
-            value={email}
-            onChange={(e) => {
-              setEmail(e.target.value)
-              clear('email')
-            }}
-            placeholder="aissatou@exemple.com"
-            aria-invalid={!!errors.email || undefined}
-            aria-describedby={errors.email ? 'reg-email-error' : undefined}
-            className={`${inputClass} ${errors.email ? 'border-[#B23A2B] focus:border-[#B23A2B]' : ''}`}
-          />
-        </Field>
         <Field
           id="reg-password"
           label={`Mot de passe (${CLIENT_PASSWORD_MIN} caractères minimum)`}
@@ -140,6 +124,7 @@ export function ClientRegisterPage() {
               clear('password')
             }}
             invalid={!!errors.password}
+            placeholder="Ex. : ••••••••"
           />
         </Field>
 

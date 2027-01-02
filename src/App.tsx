@@ -1,4 +1,4 @@
-import { Suspense, lazy, useEffect, useRef } from 'react'
+import { Suspense, lazy, useEffect, useRef, useState } from 'react'
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { OrdersProvider } from './context/OrdersContext'
 import { PublicationsProvider } from './context/PublicationsContext'
@@ -12,6 +12,8 @@ import { CartProvider } from './context/CartContext'
 import { HomePage } from './pages/HomePage'
 import { FicheMeublePage } from './pages/FicheMeublePage'
 import { SuiviCommandePage } from './pages/SuiviCommandePage'
+import { MESSAGE_APRES_NAVIGATION, MonComptePage } from './pages/client/MonComptePage'
+import { Toast } from './components/Toast'
 import { RealisationsPage } from './pages/RealisationsPage'
 import { MenuisiersPage } from './pages/MenuisiersPage'
 import { CustomRequestPage } from './pages/CustomRequestPage'
@@ -84,12 +86,26 @@ function AppLayout() {
       </Routes>
     )
   }
+  // Message laissé par la page précédente (ex. « Vous êtes déconnecté(e) »).
+  const [messageGlobal, setMessageGlobal] = useState<string | null>(null)
+  useEffect(() => {
+    try {
+      const m = window.sessionStorage.getItem(MESSAGE_APRES_NAVIGATION)
+      if (m) {
+        window.sessionStorage.removeItem(MESSAGE_APRES_NAVIGATION)
+        setMessageGlobal(m)
+      }
+    } catch {
+      // ignore
+    }
+  }, [pathname])
   const usesOwnHeader =
     pathname.startsWith('/commander/') || pathname.startsWith('/commande/')
 
   return (
     <div className="flex min-h-screen flex-col bg-[#FBF8F3] text-[#4B2F13]">
       {!usesOwnHeader && <Header />}
+      {messageGlobal && <Toast message={messageGlobal} duration={3500} onDone={() => setMessageGlobal(null)} />}
       <main className="flex-1">
         <Routes>
           <Route path="/" element={<HomePage />} />
@@ -138,6 +154,14 @@ function AppLayout() {
             element={
               <RequireClient>
                 <OrdersPage />
+              </RequireClient>
+            }
+          />
+          <Route
+            path="/mon-compte"
+            element={
+              <RequireClient>
+                <MonComptePage />
               </RequireClient>
             }
           />

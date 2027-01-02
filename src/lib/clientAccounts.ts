@@ -26,11 +26,15 @@ export interface ClientAccount {
   phone: string
   email: string
   passwordHash: string
+  /** Numéro utilisé pour le mot de passe chiffré, s'il a changé depuis (voir « Modifier mes informations »). */
+  hashPhone?: string
+  /** Adresse de livraison habituelle (facultative). */
+  address?: string
   createdAt: string
 }
 
 /** What the signed-in session needs: never the password hash. */
-export type ClientProfile = Omit<ClientAccount, 'passwordHash'>
+export type ClientProfile = Omit<ClientAccount, 'passwordHash' | 'hashPhone'>
 
 export type AuthResult<T = ClientProfile> = { ok: true; value: T } | { ok: false; error: string }
 
@@ -43,8 +47,9 @@ const DEMO_PROFILE: ClientProfile = {
 }
 
 function toProfile(a: ClientAccount): ClientProfile {
-  const { passwordHash: _hash, ...profile } = a
+  const { passwordHash: _hash, hashPhone: _hp, ...profile } = a
   void _hash
+  void _hp
   return profile
 }
 
@@ -141,7 +146,7 @@ export async function checkClientLogin(
 ): Promise<AuthResult> {
   const list = await loadAccounts()
   const account = list.find((a) => a.phone === phone)
-  if (!account || account.passwordHash !== (await hashPassword(phone, password))) {
+  if (!account || account.passwordHash !== (await hashPassword(account.hashPhone ?? phone, password))) {
     return { ok: false, error: 'Numéro ou mot de passe incorrect.' }
   }
   return { ok: true, value: toProfile(account) }
@@ -246,7 +251,7 @@ export async function finishPasswordReset(password: string): Promise<AuthResult<
   const list = await loadAccounts()
   const i = list.findIndex((a) => a.phone === phone)
   if (i === -1) return { ok: false, error: 'Aucun compte avec ce numéro.' }
-  list[i] = { ...list[i], passwordHash: await hashPassword(phone, password) }
+  list[i] = { ...list[i], passwordHash: await hashPassword(phone, password), hashPhone: undefined }
   writeAccounts(list)
   try {
     window.sessionStorage.removeItem(RESET_KEY)
@@ -254,4 +259,44 @@ export async function finishPasswordReset(password: string): Promise<AuthResult<
     // ignore
   }
   return { ok: true, value: phone }
+}
+
+/* ── Mon compte ────────────────────────────────────────────────────────── */
+
+/** « Modifier mes informations » : nom, numéro, adresse de livraison. */
+export async function updateClientInfo(
+  id: string,
+  info: { name: string; phone: string; address: string },
+): Promise<AuthResult> {
+  const list = await loadAccounts()
+  const i = list.findIndex((a) => a.id === id)
+  if (i === -1) return { ok: false, error: 'Compte introuvable. Reconnectez-vous.' }
+  if (list.some((a, j) => j !== i && a.phone === info.phone)) {
+    return { ok: false, error: 'Ce numéro est déjà utilisé par un autre compte.' }
+  }
+  const avant = list[i]
+  list[i] = {
+    ...avant,
+    name: info.name.trim(),
+    phone: info.phone,
+    address: info.address.trim() || undefined,
+    // Le mot de passe reste valable : il est chiffré avec l'ancien numéro.
+    hashPhone: avant.hashPhone ?? (avant.phone !== info.phone ? avant.phone : undefined),
+  }
+  writeAccounts(list)
+  return { ok: true, value: toProfile(list[i]) }
+}
+
+/** « Changer le mot de passe » : vérifie l'ancien avant d'enregistrer le nouveau. */
+export async function changeClientPassword(id: string, actuel: string, nouveau: string): Promise<AuthResult> {
+  const list = await loadAccounts()
+  const i = list.findIndex((a) => a.id === id)
+  if (i === -1) return { ok: false, error: 'Compte introuvable. Reconnectez-vous.' }
+  const a = list[i]
+  if (a.passwordHash !== (await hashPassword(a.hashPhone ?? a.phone, actuel))) {
+    return { ok: false, error: 'Le mot de passe actuel est incorrect.' }
+  }
+  list[i] = { ...a, passwordHash: await hashPassword(a.phone, nouveau), hashPhone: undefined }
+  writeAccounts(list)
+  return { ok: true, value: toProfile(list[i]) }
 }
