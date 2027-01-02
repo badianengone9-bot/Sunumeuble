@@ -14,6 +14,7 @@ import { FicheMeublePage } from './pages/FicheMeublePage'
 import { SuiviCommandePage } from './pages/SuiviCommandePage'
 import { MESSAGE_APRES_NAVIGATION, MonComptePage } from './pages/client/MonComptePage'
 import { Toast } from './components/Toast'
+import { SmsMeublePret } from './components/SmsMeublePret'
 import { RealisationsPage } from './pages/RealisationsPage'
 import { MenuisiersPage } from './pages/MenuisiersPage'
 import { CustomRequestPage } from './pages/CustomRequestPage'
@@ -105,6 +106,7 @@ function AppLayout() {
   return (
     <div className="flex min-h-screen flex-col bg-[#FBF8F3] text-[#4B2F13]">
       {!usesOwnHeader && <Header />}
+      {!usesOwnHeader && !pathname.startsWith('/espace-menuisier') && <SmsMeublePret />}
       {messageGlobal && <Toast message={messageGlobal} duration={3500} onDone={() => setMessageGlobal(null)} />}
       <main className="flex-1">
         <Routes>

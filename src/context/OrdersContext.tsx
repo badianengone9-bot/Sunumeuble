@@ -11,6 +11,7 @@ import {
   SALON_SUR_MESURE_IMAGE,
 } from '../data/catalog'
 import { useClient } from './ClientContext'
+import { DEMO_CLIENT_ID } from '../lib/clientAccounts'
 import type {
   DeliveryAddress,
   OrderItem,
@@ -20,7 +21,10 @@ import type {
 } from '../types'
 
 interface OrdersContextValue {
+  /** Les commandes du client connecté (aucune s'il n'est pas connecté). */
   orders: OrderItem[]
+  /** Toutes les commandes enregistrées sur cet appareil (espace menuisier de démonstration). */
+  allOrders: OrderItem[]
   addOrder: (order: Omit<OrderItem, 'id' | 'date'>) => OrderItem
   updateOrderStatus: (orderId: string, status: OrderStatus) => void
   updateOrderAddress: (orderId: string, address: DeliveryAddress) => void
@@ -254,7 +258,9 @@ export function OrdersProvider({ children }: { children: ReactNode }) {
   return (
     <OrdersContext.Provider
       value={{
-        orders,
+        // Chaque client ne voit que ses commandes. Sans propriétaire : le client de démonstration.
+        orders: client ? orders.filter((o) => (o.clientId ?? DEMO_CLIENT_ID) === client.id) : [],
+        allOrders: orders,
         addOrder,
         updateOrderStatus,
         updateOrderAddress,

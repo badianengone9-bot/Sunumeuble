@@ -26,6 +26,7 @@ import {
   formatProductPrice,
 } from '../data/catalog'
 import { usePublications, type WorkshopPub } from '../context/PublicationsContext'
+import { useOrders } from '../context/OrdersContext'
 import type { FurnitureCategory } from '../types'
 import { SenegalPhoneInput } from '../components/SenegalPhoneInput'
 import { PhotoUploader } from '../components/PhotoUploader'
@@ -214,6 +215,11 @@ export function CarpenterSpacePage() {
   const [profileSaved, setProfileSaved] = useState(false)
   const profileName = profile.name
   const isDemoAccount = sessionPhone === DEMO_PHONE
+  // Vraies commandes passées par les clients sur la boutique (atelier de démonstration : Cheikh Ibra Seye).
+  const { allOrders, updateOrderStatus } = useOrders()
+  const ventesBoutique = isDemoAccount
+    ? allOrders.filter((o) => o.artisanId === ARTISANS[0].id && o.type !== 'sur-mesure')
+    : []
   const profileWorkshop = profile.neighborhood
 
   function goToScreen(next: Exclude<ScreenMode, 'dashboard'>) {
@@ -1254,6 +1260,54 @@ export function CarpenterSpacePage() {
               </p>
 
               <div className="mt-6 space-y-4">
+                {ventesBoutique.map((o) => {
+                  const surCommande = o.type === 'sur-commande'
+                  const reste = (o.totalPriceFcfa ?? 0) - o.paidAmountFcfa
+                  return (
+                    <div
+                      key={o.id}
+                      className="flex flex-col justify-between gap-4 rounded-[18px] border border-[#E6DCCB] bg-white p-5 sm:flex-row sm:items-center"
+                    >
+                      <div className="flex items-center gap-4">
+                        {o.image && <img src={o.image} alt="" className="h-20 w-24 shrink-0 rounded-[12px] object-cover" />}
+                        <div>
+                          <span
+                            className={`inline-flex rounded-full px-3 py-0.5 text-[12px] font-semibold ${
+                              o.status === 'en-fabrication' ? 'bg-[#F6E7D1] text-[#9E5C16]' : 'bg-[#EAF3EA] text-[#3F7D43]'
+                            }`}
+                          >
+                            {o.status === 'en-fabrication'
+                              ? 'En fabrication'
+                              : o.status === 'prete-payer-reste'
+                                ? 'Prête · le client paie le reste'
+                                : o.status === 'livree'
+                                  ? 'Livrée'
+                                  : 'Payée · à livrer'}
+                          </span>
+                          <h2 className="mt-1.5 font-sans text-[17px] font-bold text-[#4B2F13]">
+                            {o.deliveryAddress.fullName} · {o.title.replace(' · sur commande', '')}
+                          </h2>
+                          <p className="mt-0.5 text-[13.5px] text-[#7A6650]">
+                            {o.deliveryAddress.neighborhood} · Commande {o.commandeId ?? o.id}
+                            {surCommande && reste > 0 ? ` · reste ${formatFcfa(reste)} à payer par le client` : ''}
+                          </p>
+                        </div>
+                      </div>
+                      {o.status === 'en-fabrication' && (
+                        <button
+                          type="button"
+                          onClick={() => updateOrderStatus(o.id, 'prete-payer-reste')}
+                          className="inline-flex h-11 min-w-[175px] shrink-0 cursor-pointer items-center justify-center rounded-[10px] bg-[#A5601A] px-5 text-[14px] font-semibold text-white hover:bg-[#8E5013]"
+                        >
+                          Mon meuble est prêt
+                        </button>
+                      )}
+                      {o.status === 'prete-payer-reste' && (
+                        <p className="max-w-[220px] text-[13px] text-[#3F7D43]">Le client a été prévenu par SMS pour payer le reste.</p>
+                      )}
+                    </div>
+                  )
+                })}
                 {RECEIVED_ORDERS.map((rec) => (
                   <div
                     key={rec.id}
