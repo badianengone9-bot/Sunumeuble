@@ -1,544 +1,282 @@
 import { useState } from 'react'
-import { Link, Navigate, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams } from 'react-router-dom'
 import { ArrowLeft, Check, Lock } from 'lucide-react'
 import { formatFcfa } from '../data/catalog'
-import { useArtisans, useCatalog } from '../context/PublicationsContext'
 import { useOrders } from '../context/OrdersContext'
 import { useMyOrders } from '../context/useMyOrders'
-import { CheckoutHeader } from '../components/CheckoutHeader'
-import { PaymentMethodSelector } from '../components/PaymentMethodSelector'
 import { Header } from '../components/Header'
+import { PaymentMethodSelector } from '../components/PaymentMethodSelector'
+import { FenetreValidation } from '../components/FenetreValidationPaiement'
 import { OrderStateNotice } from '../components/OrderStateNotice'
 import type { OrderItem } from '../types'
 
+const champ =
+  'h-12 w-full rounded-[10px] border border-[#E0D2BE] bg-white px-4 text-[15px] text-espresso placeholder:text-[#A8977F] focus:border-ochre focus:outline-none focus:ring-2 focus:ring-ochre/20'
+const carte = 'rounded-[20px] border border-[#EADFCF] bg-white p-6 sm:p-8'
+
+/** Devis accepté : livraison, acompte de 50 %, confirmation (maquette V2 · C04c, C05c, C06c). */
 export function CheckoutPage() {
-  const { productId, quoteOrderId } = useParams()
-  const { addOrder, acceptQuote } = useOrders()
-  const orders = useMyOrders()
-  const products = useCatalog()
-  const ARTISANS = useArtisans()
+  const { quoteOrderId } = useParams()
+  const navigate = useNavigate()
+  const { acceptQuote } = useOrders()
+  const order = useMyOrders().find((o) => o.id === quoteOrderId)
 
-  // Either ordering a catalog product or accepting a custom quote
-  const quoteOrder = quoteOrderId
-    ? orders.find((o) => o.id === quoteOrderId)
-    : undefined
-  const product = productId
-    ? products.find((p) => p.id === productId)
-    : undefined
+  const [etape, setEtape] = useState<1 | 2 | 3>(1)
+  const [nom, setNom] = useState('')
+  const [tel, setTel] = useState('')
+  const [quartier, setQuartier] = useState('')
+  const [repere, setRepere] = useState('')
+  const [methode, setMethode] = useState<'Wave' | 'Orange Money'>('Wave')
+  const [numero, setNumero] = useState('')
+  const [validation, setValidation] = useState(false)
+  const [confirmee, setConfirmee] = useState<OrderItem | null>(null)
 
-  const artisan = product
-    ? ARTISANS.find((a) => a.id === product.artisanId)
-    : quoteOrder?.artisanId
-      ? ARTISANS.find((a) => a.id === quoteOrder.artisanId)
-      : undefined
-
-  const isCustomQuote = Boolean(quoteOrder)
-  const isSurCommande = isCustomQuote || product?.availability === 'sur-commande'
-  const totalPrice = isCustomQuote
-    ? (quoteOrder?.totalPriceFcfa ?? 0)
-    : (product?.priceFcfa ?? 0)
-  const depositAmount = isSurCommande ? Math.round(totalPrice / 2) : totalPrice
-  const remainingAmount = totalPrice - depositAmount
-  const leadTimeDays = isCustomQuote
-    ? (quoteOrder?.leadTimeDays ?? 21)
-    : (product?.leadTimeDays ?? 15)
-  const itemTitle = isCustomQuote
-    ? (quoteOrder?.title ?? 'Meuble sur mesure')
-    : `${product?.title ?? 'Meuble'}${isSurCommande ? ' · sur commande' : ''}`
-  const itemImage = isCustomQuote ? quoteOrder?.image : product?.image
-
-  const [step, setStep] = useState<1 | 2 | 3>(1)
-  const [fullName, setFullName] = useState(
-    quoteOrder?.deliveryAddress.fullName ?? 'Aïssatou Diallo',
-  )
-  const [phone, setPhone] = useState(
-    quoteOrder?.deliveryAddress.phone ?? '77 000 00 02',
-  )
-  const [neighborhood, setNeighborhood] = useState(
-    quoteOrder?.deliveryAddress.neighborhood ?? 'Mermoz, Dakar',
-  )
-  const [landmark, setLandmark] = useState(
-    quoteOrder?.deliveryAddress.landmark ?? 'Près de la pharmacie, 2e rue à gauche',
-  )
-  const [paymentMethod, setPaymentMethod] = useState<'Wave' | 'Orange Money'>('Wave')
-  const [paymentPhone, setPaymentPhone] = useState(phone)
-  const [confirmedOrder, setConfirmedOrder] = useState<OrderItem | null>(null)
-
-  // "Prix sur devis": no direct purchase, send the client to the quote request.
-  if (product?.priceOnQuote) {
-    return <Navigate to={`/demande-sur-mesure?artisan=${product.artisanId}`} replace />
-  }
-
-  if (!product && !quoteOrder) {
+  if (!order && !confirmee) {
     return (
       <>
         <Header />
-        <div className="mx-auto max-w-[600px] px-5 py-24 text-center">
-          <h1 className="font-display text-[32px] font-bold text-[#4B2F13]">
-            Produit introuvable
-          </h1>
-          <Link
-            to="/realisations"
-            className="mt-6 inline-flex h-11 items-center justify-center rounded-[10px] bg-[#A5601A] px-6 text-[14px] font-semibold text-white"
-          >
-            Retour au catalogue
+        <section className="mx-auto max-w-[600px] px-5 py-24 text-center">
+          <h1 className="font-display text-[30px] font-bold text-espresso">Devis introuvable</h1>
+          <Link to="/mes-commandes" className="mt-6 inline-flex h-11 items-center rounded-[10px] bg-ochre px-6 text-[14px] font-semibold text-white">
+            Mes commandes
           </Link>
-        </div>
+        </section>
       </>
     )
   }
-
-  if (quoteOrder && quoteOrder.status !== 'devis-recu' && !confirmedOrder) {
+  if (order && !confirmee && order.status !== 'devis-recu') {
     return (
       <>
         <Header />
         <OrderStateNotice
-          orderId={quoteOrder.id}
-          showTracking={quoteOrder.status !== 'devis-en-attente'}
-          title="Ce devis ne peut plus être payé"
-          message="Ce devis a déjà été accepté, ou il n’a pas encore été envoyé par le menuisier."
+          orderId={order.id}
+          showTracking
+          title="Devis déjà accepté"
+          message="Vous avez déjà payé l’acompte de ce devis. Suivez la fabrication dans « Mes commandes »."
         />
       </>
     )
   }
 
-  function handleStep1Submit(e: React.FormEvent) {
-    e.preventDefault()
-    setPaymentPhone(phone)
-    setStep(2)
-    window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior })
-  }
+  const o = (confirmee ?? order)!
+  const meuble = o.title.replace(' · sur commande', '')
+  const total = o.totalPriceFcfa ?? 0
+  const acompte = Math.round(total / 2)
+  const delai = o.leadTimeDays ?? 21
+  const haut = () => window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior })
 
-  function handleStep2Submit(e: React.FormEvent) {
-    e.preventDefault()
-    const address = { fullName, phone, neighborhood, landmark }
-
-    if (isCustomQuote && quoteOrder) {
-      const updated = acceptQuote(quoteOrder.id, paymentMethod, address)
-      if (updated) setConfirmedOrder(updated)
-    } else if (product) {
-      const created = addOrder({
-        title: itemTitle,
-        artisanId: product.artisanId,
-        artisanName: product.artisanName,
-        artisanLocation: artisan?.shortLocation ?? product.city,
-        artisanRating: artisan?.rating ?? 4.8,
-        artisanReviews: artisan?.reviewCount ?? 12,
-        artisanAvatar: artisan?.avatar,
-        city: product.city,
-        totalPriceFcfa: totalPrice,
-        paidAmountFcfa: depositAmount,
-        leadTimeDays: isSurCommande ? leadTimeDays : undefined,
-        paymentMethod,
-        status: isSurCommande ? 'en-fabrication' : 'en-livraison',
-        type: isSurCommande ? 'sur-commande' : 'disponible',
-        image: product.image,
-        deliveryAddress: address,
-      })
-      setConfirmedOrder(created)
-    }
-    setStep(3)
-    window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior })
-  }
-
-  // Step 3 uses standard Header as in C06b & C06d!
-  if (step === 3 && confirmedOrder) {
-    const codeDigits = (confirmedOrder.deliveryCode ?? '4827').split('')
+  if (etape === 3 && confirmee) {
     return (
       <>
         <Header />
-        <section className="mx-auto max-w-[700px] px-5 pb-24 pt-12 sm:px-8">
-          <div className="flex h-12 w-12 items-center justify-center rounded-full bg-[#EAF3EA] text-[#3F7D43]">
-            <Check className="h-6 w-6" strokeWidth={2.5} />
-          </div>
-
-          <p className="mt-5 text-[12px] font-bold uppercase tracking-[0.09em] text-[#A5601A]">
-            {isSurCommande ? 'Acompte reçu' : 'Paiement complet'}
-          </p>
-          <h1 className="mt-1.5 font-display text-[36px] font-bold leading-tight text-[#4B2F13] sm:text-[42px]">
-            {isSurCommande
-              ? 'Commande confirmée !'
-              : 'Paiement reçu, voici votre code'}
-          </h1>
-          <p className="mt-2.5 text-[15px] leading-relaxed text-[#6B543E]">
-            {isSurCommande
-              ? `${confirmedOrder.artisanName} commence la fabrication de votre meuble. Vous recevrez un SMS quand il sera prêt.`
-              : `Votre meuble est entièrement payé. ${confirmedOrder.artisanName} vous appelle pour fixer le jour de livraison.`}
-          </p>
-
-          {/* Code box: locked for deposit, unlocked 4 digits for full payment */}
-          <div className="mt-7 rounded-[18px] border border-[#E7C9A2] bg-[#FCF6EC] px-6 py-8 text-center">
-            {isSurCommande ? (
-              <>
-                <Lock className="mx-auto h-6 w-6 text-[#A5601A]" />
-                <h2 className="mt-3 font-sans text-[16px] font-bold text-[#4B2F13]">
-                  Votre code de livraison arrivera plus tard
-                </h2>
-                <p className="mx-auto mt-2 max-w-[460px] text-[13.5px] leading-relaxed text-[#6B543E]">
-                  Quand le meuble sera prêt, vous recevrez un SMS pour payer le
-                  reste ({formatFcfa(remainingAmount)}). Dès que vous aurez payé,
-                  vous recevrez votre code de livraison à 4 chiffres.
-                </p>
-              </>
-            ) : (
-              <>
-                <p className="text-[13.5px] font-medium text-[#6B543E]">
-                  Votre code de livraison
-                </p>
-                <div className="mt-4 flex items-center justify-center gap-3">
-                  {codeDigits.map((digit, i) => (
-                    <span
-                      key={i}
-                      className="flex h-16 w-14 items-center justify-center rounded-[12px] border border-[#E6DCCB] bg-white font-sans text-[28px] font-extrabold text-[#4B2F13] shadow-xs"
-                    >
-                      {digit}
-                    </span>
-                  ))}
+        <div className="bg-[#FAF6F0]">
+          <section className="mx-auto max-w-[720px] px-5 pb-24 pt-10 sm:px-0">
+            <span className="flex h-16 w-16 items-center justify-center rounded-full bg-[#EAF1E7] text-[#3F7D43]">
+              <Check className="h-7 w-7" strokeWidth={2.5} />
+            </span>
+            <p className="mt-6 text-[13px] font-semibold uppercase tracking-[0.04em] text-ochre">Acompte reçu</p>
+            <h1 className="mt-2 font-display text-[38px] font-bold leading-tight text-espresso sm:text-[44px]">Commande confirmée !</h1>
+            <p className="mt-3 text-[16px] leading-relaxed text-muted">
+              {o.artisanName} commence la fabrication de votre {meuble.toLowerCase().replace(' sur mesure', '')}. Vous recevrez un SMS quand il sera
+              prêt.
+            </p>
+            <div className="mt-6 rounded-[16px] border border-[#EBCFA8] bg-[#FBF1E4] px-6 py-7 text-center">
+              <Lock className="mx-auto h-6 w-6 text-ochre" />
+              <p className="mt-3 text-[17px] font-semibold text-espresso">Votre code de livraison arrivera plus tard</p>
+              <p className="mt-2 text-[15px] text-espresso">Quand le meuble sera prêt, vous recevrez un SMS pour payer le reste.</p>
+            </div>
+            <div className="mt-5 rounded-[16px] border border-[#EADFCF] bg-white p-6">
+              <div className="flex items-center gap-4 border-b border-[#EFE6D8] pb-5">
+                {o.image && <img src={o.image} alt="" className="h-14 w-[66px] shrink-0 rounded-[8px] object-cover" />}
+                <div>
+                  <p className="text-[16px] font-semibold text-espresso">
+                    {meuble} · {formatFcfa(o.paidAmountFcfa)} d’acompte payés
+                  </p>
+                  <p className="text-[13px] text-muted">
+                    Commande n° {o.id} · {o.artisanName}
+                  </p>
                 </div>
-                <p className="mx-auto mt-4 max-w-[460px] text-[13px] leading-relaxed text-[#6B543E]">
-                  Donnez ce code au menuisier quand vous recevez votre meuble. Il
-                  le saisit pour confirmer la livraison : c’est à ce moment-là
-                  qu’il est payé.
-                </p>
-              </>
-            )}
-          </div>
-
-          {/* Summary card */}
-          <div className="mt-5 rounded-[18px] border border-[#E6DCCB] bg-white p-6">
-            <div className="flex items-center gap-4 border-b border-[#EFE6D8] pb-5">
-              {itemImage && (
-                <img
-                  src={itemImage}
-                  alt={confirmedOrder.title}
-                  className="h-16 w-20 shrink-0 rounded-[10px] object-cover"
-                />
-              )}
-              <div>
-                <h3 className="font-sans text-[16px] font-bold text-[#4B2F13]">
-                  {isSurCommande
-                    ? `${confirmedOrder.title} · ${formatFcfa(depositAmount)} d’acompte payés`
-                    : `${confirmedOrder.title} · ${formatFcfa(totalPrice)} payés`}
-                </h3>
-                <p className="mt-0.5 text-[13px] text-[#7A6650]">
-                  Commande n° {confirmedOrder.id} · {confirmedOrder.artisanName}
-                </p>
               </div>
+              <dl className="mt-4 space-y-3 text-[15px]">
+                <div className="flex justify-between">
+                  <dt className="text-muted">Livraison</dt>
+                  <dd className="text-espresso">{o.deliveryAddress.neighborhood}</dd>
+                </div>
+                <div className="flex justify-between">
+                  <dt className="text-muted">Prête dans</dt>
+                  <dd className="text-espresso">{delai} jours environ</dd>
+                </div>
+              </dl>
             </div>
-
-            <div className="mt-4 space-y-2 text-[14px]">
-              <div className="flex items-center justify-between">
-                <span className="text-[#7A6650]">Livraison</span>
-                <span className="font-semibold text-[#4B2F13]">
-                  {confirmedOrder.deliveryAddress.neighborhood}
-                </span>
-              </div>
-              <div className="flex items-center justify-between">
-                <span className="text-[#7A6650]">
-                  {isSurCommande ? 'Prête dans' : 'Date prévue'}
-                </span>
-                <span className="font-semibold text-[#4B2F13]">
-                  {isSurCommande
-                    ? `${leadTimeDays} jours environ`
-                    : 'dans 2 à 3 jours'}
-                </span>
-              </div>
+            <div className="mt-6 flex flex-col-reverse justify-between gap-3 sm:flex-row">
+              <Link
+                to="/realisations"
+                className="inline-flex h-[52px] items-center justify-center rounded-[12px] border-[1.5px] border-espresso bg-white px-8 text-[15px] font-semibold text-espresso hover:bg-sand"
+              >
+                Continuer mes achats
+              </Link>
+              <Link
+                to="/mes-commandes"
+                className="inline-flex h-[52px] items-center justify-center rounded-[12px] bg-ochre px-8 text-[15px] font-semibold text-white hover:bg-ochre-hover"
+              >
+                Suivre ma commande
+              </Link>
             </div>
-          </div>
-
-          <div className="mt-7 flex flex-col justify-between gap-3 sm:flex-row">
-            <Link
-              to="/realisations"
-              className="inline-flex h-12 items-center justify-center rounded-[10px] border border-[#4B2F13] bg-white px-7 text-[14.5px] font-semibold text-[#4B2F13] hover:bg-[#F3E9DC]"
-            >
-              Retour au catalogue
-            </Link>
-            <Link
-              to={`/mes-commandes/${confirmedOrder.id}`}
-              className="inline-flex h-12 items-center justify-center rounded-[10px] bg-[#A5601A] px-9 text-[14.5px] font-semibold text-white hover:bg-[#8E5013]"
-            >
-              Suivre ma commande
-            </Link>
-          </div>
-        </section>
+          </section>
+        </div>
       </>
     )
   }
 
+  function payer() {
+    setValidation(false)
+    const r = acceptQuote(o.id, methode, { fullName: nom.trim(), phone: tel.trim(), neighborhood: quartier.trim(), landmark: repere.trim() })
+    if (r) {
+      setConfirmee(r)
+      setEtape(3)
+      haut()
+    }
+  }
+
+  const lignes: [string, string, boolean?][] = [
+    ['Prix', formatFcfa(total)],
+    ['Délai de réalisation', `${delai} jours`],
+    ...(etape === 1
+      ? ([
+          ['Livraison', 'Incluse dans le prix'],
+          ['Acompte aujourd’hui (50 %)', formatFcfa(acompte), true],
+        ] as [string, string, boolean?][])
+      : ([
+          ['Acompte aujourd’hui (50 %)', formatFcfa(acompte), true],
+          ['Reste à payer (meuble prêt)', formatFcfa(total - acompte)],
+        ] as [string, string, boolean?][])),
+  ]
+
   return (
     <>
-      <CheckoutHeader currentStep={step} />
+      <Header />
+      <div className="bg-[#FAF6F0]">
+        <section className="mx-auto max-w-[1280px] px-5 pb-20 pt-9 sm:px-8 lg:px-20">
+          {etape === 1 ? (
+            <Link to={`/mes-commandes/${o.id}/devis`} className="inline-flex items-center gap-1.5 text-[15px] font-semibold text-ochre hover:text-ochre-hover">
+              <ArrowLeft className="h-4 w-4" /> Retour au devis
+            </Link>
+          ) : (
+            <button type="button" onClick={() => setEtape(1)} className="inline-flex items-center gap-1.5 text-[15px] font-semibold text-ochre hover:text-ochre-hover">
+              <ArrowLeft className="h-4 w-4" /> Retour à la livraison
+            </button>
+          )}
+          <p className="mt-6 text-[13px] font-semibold uppercase tracking-[0.04em] text-ochre">Commande · étape {etape} sur 2</p>
+          <h1 className="mt-2 font-display text-[38px] font-bold leading-tight text-espresso sm:text-[44px]">
+            {etape === 1 ? 'Où livrer votre meuble ?' : 'Paiement sécurisé'}
+          </h1>
+          <p className="mt-3 text-[17px] text-muted">
+            {etape === 1
+              ? 'Le menuisier vous livre à l’adresse indiquée. Vos coordonnées restent privées.'
+              : 'Payez avec Wave ou Orange Money. SUNU MEUBLE garde votre argent jusqu’à la livraison.'}
+          </p>
 
-      <section className="mx-auto max-w-[1160px] px-5 pb-20 pt-9 sm:px-8">
-        {step === 1 ? (
-          <Link
-            to={
-              isCustomQuote
-                ? `/mes-commandes/${quoteOrder?.id}/devis`
-                : `/realisations/${product?.id}`
-            }
-            className="inline-flex items-center gap-1.5 text-[13.5px] font-semibold text-[#A5601A] hover:text-[#8E5013]"
+          <form
+            onSubmit={(e) => {
+              e.preventDefault()
+              if (etape === 1) {
+                setEtape(2)
+                haut()
+              } else setValidation(true)
+            }}
           >
-            <ArrowLeft className="h-4 w-4" />
-            {isCustomQuote ? 'Retour au devis' : 'Retour à la fiche'}
-          </Link>
-        ) : (
-          <button
-            type="button"
-            onClick={() => setStep(1)}
-            className="inline-flex cursor-pointer items-center gap-1.5 text-[13.5px] font-semibold text-[#A5601A] hover:text-[#8E5013]"
-          >
-            <ArrowLeft className="h-4 w-4" />
-            Retour à la livraison
-          </button>
-        )}
-
-        <p className="mt-5 text-[12px] font-bold uppercase tracking-[0.08em] text-[#A5601A]">
-          Commande · étape {step} sur 2
-        </p>
-        <h1 className="mt-1.5 font-display text-[38px] font-bold leading-tight text-[#4B2F13] sm:text-[44px]">
-          {step === 1 ? 'Où livrer votre meuble ?' : 'Paiement sécurisé'}
-        </h1>
-        <p className="mt-2 text-[15px] text-[#6B543E]">
-          {step === 1
-            ? 'Le menuisier vous livre à l’adresse indiquée. Vos coordonnées restent privées.'
-            : 'Payez avec Wave ou Orange Money. SUNU MEUBLE garde votre argent jusqu’à la livraison.'}
-        </p>
-
-        <form onSubmit={step === 1 ? handleStep1Submit : handleStep2Submit}>
-          <div className="mt-8 grid grid-cols-1 items-start gap-7 lg:grid-cols-12">
-            {/* Left Main Card */}
-            <div className="rounded-[20px] border border-[#E6DCCB] bg-white p-6 sm:p-8 lg:col-span-8">
-              {step === 1 ? (
-                <div className="space-y-5">
-                  <h2 className="font-sans text-[19px] font-bold text-[#4B2F13]">
-                    Vos coordonnées de livraison
-                  </h2>
-
-                  <div>
-                    <label
-                      htmlFor="co-name"
-                      className="mb-1.5 block text-[13.5px] font-semibold text-[#4B2F13]"
-                    >
-                      Nom complet
-                    </label>
-                    <input
-                      id="co-name"
-                      type="text"
-                      required
-                      value={fullName}
-                      onChange={(e) => setFullName(e.target.value)}
-                      className="h-11 w-full rounded-[10px] border border-[#E6DCCB] px-3.5 text-[14px] text-[#4B2F13] focus:border-[#A5601A] focus:outline-none"
-                    />
+            <div className="mt-8 grid grid-cols-1 items-start gap-8 lg:grid-cols-[minmax(0,1fr)_380px]">
+              <div className={carte}>
+                {etape === 1 ? (
+                  <div className="space-y-6">
+                    <h2 className="font-sans text-[20px] font-semibold text-espresso">Vos coordonnées de livraison</h2>
+                    {(
+                      [
+                        ['dv-nom', 'Nom complet', nom, setNom, 'text', 'Ex. : Aïssatou Diallo', 'name'],
+                        ['dv-tel', 'Numéro de téléphone (+221)', tel, setTel, 'tel', 'Ex. : 77 000 00 00', 'tel-national'],
+                        ['dv-quartier', 'Quartier', quartier, setQuartier, 'text', 'Ex. : Mermoz, Dakar', 'address-level2'],
+                        ['dv-repere', 'Adresse ou point de repère', repere, setRepere, 'text', 'Ex. : près de la pharmacie', 'street-address'],
+                      ] as const
+                    ).map(([id, label, val, set, type, ex, auto]) => (
+                      <div key={id}>
+                        <label htmlFor={id} className="mb-2 block text-[13.5px] font-semibold text-espresso">
+                          {label}
+                        </label>
+                        <input id={id} type={type} required autoComplete={auto} placeholder={ex} value={val} onChange={(e) => set(e.target.value)} className={champ} />
+                      </div>
+                    ))}
+                    <p className="rounded-[10px] bg-[#F5E9DB] px-4 py-3 text-[14px] text-espresso">Le menuisier vous appelle avant de venir.</p>
                   </div>
-
-                  <div>
-                    <label
-                      htmlFor="co-phone"
-                      className="mb-1.5 block text-[13.5px] font-semibold text-[#4B2F13]"
-                    >
-                      Numéro de téléphone (+221)
-                    </label>
-                    <input
-                      id="co-phone"
-                      type="tel"
-                      required
-                      value={phone}
-                      onChange={(e) => setPhone(e.target.value)}
-                      className="h-11 w-full rounded-[10px] border border-[#E6DCCB] px-3.5 text-[14px] text-[#4B2F13] focus:border-[#A5601A] focus:outline-none"
-                    />
-                  </div>
-
-                  <div>
-                    <label
-                      htmlFor="co-district"
-                      className="mb-1.5 block text-[13.5px] font-semibold text-[#4B2F13]"
-                    >
-                      Quartier
-                    </label>
-                    <input
-                      id="co-district"
-                      type="text"
-                      required
-                      value={neighborhood}
-                      onChange={(e) => setNeighborhood(e.target.value)}
-                      className="h-11 w-full rounded-[10px] border border-[#E6DCCB] px-3.5 text-[14px] text-[#4B2F13] focus:border-[#A5601A] focus:outline-none"
-                    />
-                  </div>
-
-                  <div>
-                    <label
-                      htmlFor="co-landmark"
-                      className="mb-1.5 block text-[13.5px] font-semibold text-[#4B2F13]"
-                    >
-                      Adresse ou point de repère
-                    </label>
-                    <input
-                      id="co-landmark"
-                      type="text"
-                      required
-                      value={landmark}
-                      onChange={(e) => setLandmark(e.target.value)}
-                      className="h-11 w-full rounded-[10px] border border-[#E6DCCB] px-3.5 text-[14px] text-[#4B2F13] focus:border-[#A5601A] focus:outline-none"
-                    />
-                  </div>
-
-                  <div className="rounded-[12px] bg-[#F3E9DC] px-4 py-3 text-[13px] text-[#5B452F]">
-                    Le menuisier vous préviendra avant de passer. La livraison se
-                    fait dans Dakar.
-                  </div>
-                </div>
-              ) : (
-                <div className="space-y-5">
-                  <h2 className="font-sans text-[19px] font-bold text-[#4B2F13]">
-                    Choisissez Wave ou Orange Money
-                  </h2>
-
-                  <PaymentMethodSelector
-                    value={paymentMethod}
-                    onChange={setPaymentMethod}
-                  />
-
-                  <div>
-                    <label
-                      htmlFor="pay-phone"
-                      className="mb-1.5 block text-[13.5px] font-semibold text-[#4B2F13]"
-                    >
-                      Numéro {paymentMethod}
-                    </label>
-                    <input
-                      id="pay-phone"
-                      type="tel"
-                      required
-                      value={paymentPhone}
-                      onChange={(e) => setPaymentPhone(e.target.value)}
-                      className="h-11 w-full rounded-[10px] border border-[#E6DCCB] px-3.5 text-[14px] text-[#4B2F13] focus:border-[#A5601A] focus:outline-none"
-                    />
-                  </div>
-
-                  {isSurCommande && (
-                    <div className="rounded-[12px] bg-[#F3E9DC] px-4 py-3 text-[13px] leading-relaxed text-[#5B452F]">
-                      Meuble sur commande : vous payez 50 % aujourd’hui pour
-                      lancer la fabrication, et le reste quand le meuble est prêt,
-                      avant la livraison.
+                ) : (
+                  <div className="space-y-5">
+                    <h2 className="font-sans text-[20px] font-semibold text-espresso">Choisissez Wave ou Orange Money</h2>
+                    <PaymentMethodSelector value={methode} onChange={setMethode} />
+                    <div>
+                      <label htmlFor="dv-paiement" className="mb-2 block text-[13.5px] font-semibold text-espresso">
+                        Numéro {methode}
+                      </label>
+                      <input
+                        id="dv-paiement"
+                        type="tel"
+                        required
+                        autoComplete="tel-national"
+                        placeholder="Ex. : 77 000 00 00"
+                        value={numero}
+                        onChange={(e) => setNumero(e.target.value)}
+                        className={champ}
+                      />
                     </div>
-                  )}
+                    <p className="rounded-[10px] bg-[#F5E9DB] px-4 py-3 text-[14px] text-espresso">
+                      Vous payez la moitié aujourd’hui, et le reste quand le meuble est prêt.
+                    </p>
+                    <p className="rounded-[10px] bg-[#EAF1E7] px-4 py-3 text-[14px] text-[#2F6133]">
+                      Le menuisier est payé seulement quand vous recevez votre meuble. En cas de problème, vous êtes remboursé.
+                    </p>
+                  </div>
+                )}
+              </div>
 
-                  <div className="rounded-[12px] bg-[#EAF3EA] px-4 py-3 text-[13px] leading-relaxed text-[#2F6133]">
-                    Votre argent est bloqué sur SUNU MEUBLE et versé au menuisier
-                    seulement quand vous confirmez la livraison avec votre code.
-                    En cas de problème, vous êtes remboursé.
+              <aside className={carte}>
+                <h2 className="font-sans text-[18px] font-semibold text-espresso">Votre commande</h2>
+                <div className="mt-4 flex items-center gap-4 border-b border-[#EFE6D8] pb-4">
+                  {o.image && <img src={o.image} alt="" className="h-[72px] w-[84px] shrink-0 rounded-[10px] object-cover" />}
+                  <div>
+                    <p className="text-[16px] font-semibold text-espresso">{meuble}</p>
+                    <p className="text-[13px] text-muted">
+                      {o.artisanName} · {o.artisanLocation ?? o.city}
+                    </p>
                   </div>
                 </div>
-              )}
+                <dl className="mt-4 space-y-3 text-[15px]">
+                  {lignes.map(([k, v, fort]) => (
+                    <div key={k} className="flex justify-between gap-3">
+                      <dt className="text-muted">{k}</dt>
+                      <dd className={`whitespace-nowrap tabular-nums ${fort ? 'font-semibold text-ochre' : 'text-espresso'}`}>{v}</dd>
+                    </div>
+                  ))}
+                </dl>
+              </aside>
             </div>
 
-            {/* Right Summary Card */}
-            <aside className="rounded-[20px] border border-[#E6DCCB] bg-white p-6 lg:col-span-4">
-              <h2 className="font-sans text-[17px] font-bold text-[#4B2F13]">
-                Votre commande
-              </h2>
-
-              <div className="mt-4 flex items-center gap-3 border-b border-[#EFE6D8] pb-4">
-                {itemImage && (
-                  <img
-                    src={itemImage}
-                    alt={itemTitle}
-                    className="h-16 w-20 shrink-0 rounded-[10px] object-cover"
-                  />
-                )}
-                <div className="min-w-0">
-                  <p className="text-[14.5px] font-bold leading-snug text-[#4B2F13]">
-                    {itemTitle}
-                  </p>
-                  <p className="mt-0.5 text-[12.5px] text-[#7A6650]">
-                    {artisan?.name ?? quoteOrder?.artisanName ?? product?.artisanName}{' '}
-                    · {artisan?.shortLocation ?? quoteOrder?.city ?? product?.city}
-                  </p>
-                </div>
-              </div>
-
-              <div className="mt-4 space-y-2.5 text-[13.5px]">
-                <div className="flex items-center justify-between">
-                  <span className="text-[#7A6650]">Prix</span>
-                  <span className="font-semibold text-[#4B2F13] tabular-nums">
-                    {formatFcfa(totalPrice)}
-                  </span>
-                </div>
-
-                {isSurCommande && (
-                  <div className="flex items-center justify-between">
-                    <span className="text-[#7A6650]">Délai de réalisation</span>
-                    <span className="font-semibold text-[#4B2F13]">
-                      {leadTimeDays} jours
-                    </span>
-                  </div>
-                )}
-
-                {step === 1 && (
-                  <div className="flex items-center justify-between">
-                    <span className="text-[#7A6650]">Livraison</span>
-                    <span className="font-semibold text-[#4B2F13]">
-                      Comprise dans Dakar
-                    </span>
-                  </div>
-                )}
-
-                <div className="flex items-center justify-between pt-1">
-                  <span className="text-[#7A6650]">
-                    {isSurCommande ? 'Acompte aujourd’hui (50 %)' : 'À payer aujourd’hui'}
-                  </span>
-                  <span className="font-bold text-[#A5601A] tabular-nums">
-                    {formatFcfa(depositAmount)}
-                  </span>
-                </div>
-
-                {step === 2 && isSurCommande && (
-                  <div className="flex items-center justify-between">
-                    <span className="text-[#7A6650]">
-                      Reste à payer (meuble prêt)
-                    </span>
-                    <span className="font-semibold text-[#4B2F13] tabular-nums">
-                      {formatFcfa(remainingAmount)}
-                    </span>
-                  </div>
-                )}
-              </div>
-            </aside>
-          </div>
-
-          {/* Bottom actions */}
-          <div className="mt-8 flex flex-col-reverse justify-between gap-3 sm:flex-row">
-            {step === 1 ? (
-              <Link
-                to={isCustomQuote ? `/mes-commandes/${quoteOrder?.id}/devis` : '/realisations'}
-                className="inline-flex h-12 items-center justify-center rounded-[10px] border border-[#4B2F13] bg-white px-10 text-[14.5px] font-semibold text-[#4B2F13] hover:bg-[#F3E9DC]"
-              >
-                Retour
-              </Link>
-            ) : (
+            <div className="mt-8 flex flex-col-reverse justify-between gap-3 sm:flex-row">
               <button
                 type="button"
-                onClick={() => setStep(1)}
-                className="inline-flex h-12 cursor-pointer items-center justify-center rounded-[10px] border border-[#4B2F13] bg-white px-10 text-[14.5px] font-semibold text-[#4B2F13] hover:bg-[#F3E9DC]"
+                onClick={() => (etape === 1 ? navigate(`/mes-commandes/${o.id}/devis`) : setEtape(1))}
+                className="inline-flex h-[52px] min-w-[180px] items-center justify-center rounded-[12px] border-[1.5px] border-espresso bg-white px-10 text-[15px] font-semibold text-espresso hover:bg-sand"
               >
                 Retour
               </button>
-            )}
-
-            <button
-              type="submit"
-              className="inline-flex h-12 cursor-pointer items-center justify-center rounded-[10px] bg-[#A5601A] px-10 text-[14.5px] font-semibold text-white transition-colors hover:bg-[#8E5013]"
-            >
-              {step === 1
-                ? 'Continuer vers le paiement'
-                : isSurCommande
-                  ? `Payer l’acompte · ${formatFcfa(depositAmount)}`
-                  : `Payer · ${formatFcfa(totalPrice)}`}
-            </button>
-          </div>
-        </form>
-      </section>
+              <button
+                type="submit"
+                className="inline-flex h-[52px] items-center justify-center rounded-[12px] bg-ochre px-8 text-[15px] font-semibold text-white hover:bg-ochre-hover sm:min-w-[260px]"
+              >
+                {etape === 1 ? 'Continuer vers le paiement' : `Payer l’acompte · ${formatFcfa(acompte)}`}
+              </button>
+            </div>
+          </form>
+        </section>
+      </div>
+      {validation && <FenetreValidation methode={methode} montant={acompte} annuler={() => setValidation(false)} valider={payer} />}
     </>
   )
 }

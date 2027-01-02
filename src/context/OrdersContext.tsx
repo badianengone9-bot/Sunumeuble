@@ -32,6 +32,8 @@ interface OrdersContextValue {
     orderId: string,
     paymentMethod: 'Wave' | 'Orange Money',
   ) => OrderItem | undefined
+  /** Le menuisier répond à une demande sur mesure : prix, délai et message. */
+  envoyerDevis: (orderId: string, prix: number, delaiJours: number, message: string) => void
   acceptQuote: (
     orderId: string,
     paymentMethod: 'Wave' | 'Orange Money',
@@ -177,6 +179,23 @@ export function OrdersProvider({ children }: { children: ReactNode }) {
     return updated
   }
 
+  function envoyerDevis(orderId: string, prix: number, delaiJours: number, message: string) {
+    setOrders((prev) =>
+      prev.map((o) =>
+        o.id === orderId
+          ? {
+              ...o,
+              totalPriceFcfa: prix,
+              leadTimeDays: delaiJours,
+              artisanMessage: message.trim() || undefined,
+              status: 'devis-recu',
+              isNew: true,
+            }
+          : o,
+      ),
+    )
+  }
+
   function acceptQuote(
     orderId: string,
     paymentMethod: 'Wave' | 'Orange Money',
@@ -191,6 +210,8 @@ export function OrdersProvider({ children }: { children: ReactNode }) {
       paymentMethod,
       paidAt: new Date().toISOString(),
       deliveryAddress: address,
+      // Suivi comme une commande de la boutique (maquette C08).
+      commandeId: current.commandeId ?? current.id,
       status: 'en-fabrication',
       deliveryCode: current.deliveryCode ?? generateCode(),
       isNew: false,
@@ -265,6 +286,7 @@ export function OrdersProvider({ children }: { children: ReactNode }) {
         updateOrderStatus,
         updateOrderAddress,
         payOrderBalance,
+        envoyerDevis,
         acceptQuote,
         reportProblem,
         refundOrder,

@@ -216,10 +216,16 @@ export function CarpenterSpacePage() {
   const profileName = profile.name
   const isDemoAccount = sessionPhone === DEMO_PHONE
   // Vraies commandes passées par les clients sur la boutique (atelier de démonstration : Cheikh Ibra Seye).
-  const { allOrders, updateOrderStatus } = useOrders()
+  const { allOrders, updateOrderStatus, envoyerDevis } = useOrders()
   const ventesBoutique = isDemoAccount
-    ? allOrders.filter((o) => o.artisanId === ARTISANS[0].id && o.type !== 'sur-mesure')
+    ? allOrders.filter((o) => o.artisanId === ARTISANS[0].id)
     : []
+  // Réponse à une demande sur mesure : formulaire de devis ouvert pour cette demande.
+  const [devisOuvert, setDevisOuvert] = useState<string | null>(null)
+  const [devisPrix, setDevisPrix] = useState('')
+  const [devisDelai, setDevisDelai] = useState('')
+  const [devisMessage, setDevisMessage] = useState('')
+  const [devisErreur, setDevisErreur] = useState<string | null>(null)
   const profileWorkshop = profile.neighborhood
 
   function goToScreen(next: Exclude<ScreenMode, 'dashboard'>) {
@@ -1273,10 +1279,16 @@ export function CarpenterSpacePage() {
                         <div>
                           <span
                             className={`inline-flex rounded-full px-3 py-0.5 text-[12px] font-semibold ${
-                              o.status === 'en-fabrication' ? 'bg-[#F6E7D1] text-[#9E5C16]' : 'bg-[#EAF3EA] text-[#3F7D43]'
+                              o.status === 'en-fabrication' || o.status === 'devis-en-attente' || o.status === 'devis-recu'
+                                ? 'bg-[#F6E7D1] text-[#9E5C16]'
+                                : 'bg-[#EAF3EA] text-[#3F7D43]'
                             }`}
                           >
-                            {o.status === 'en-fabrication'
+                            {o.status === 'devis-en-attente'
+                              ? 'Demande de devis'
+                              : o.status === 'devis-recu'
+                              ? `Devis envoyé · ${formatFcfa(o.totalPriceFcfa ?? 0)}`
+                              : o.status === 'en-fabrication'
                               ? 'En fabrication'
                               : o.status === 'prete-payer-reste'
                                 ? 'Prête · le client paie le reste'
@@ -1287,12 +1299,86 @@ export function CarpenterSpacePage() {
                           <h2 className="mt-1.5 font-sans text-[17px] font-bold text-[#4B2F13]">
                             {o.deliveryAddress.fullName} · {o.title.replace(' · sur commande', '')}
                           </h2>
+                          {o.status === 'devis-en-attente' && o.customerMessage && (
+                            <p className="mt-0.5 text-[13.5px] italic text-[#5E4A36]">« {o.customerMessage} »</p>
+                          )}
                           <p className="mt-0.5 text-[13.5px] text-[#7A6650]">
-                            {o.deliveryAddress.neighborhood} · Commande {o.commandeId ?? o.id}
+                            {o.status === 'devis-en-attente' || o.status === 'devis-recu'
+                              ? `${o.deliveryAddress.phone} · Demande ${o.id}`
+                              : `${o.deliveryAddress.neighborhood} · Commande ${o.commandeId ?? o.id}`}
                             {surCommande && reste > 0 ? ` · reste ${formatFcfa(reste)} à payer par le client` : ''}
                           </p>
                         </div>
                       </div>
+                      {o.status === 'devis-en-attente' && devisOuvert !== o.id && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setDevisOuvert(o.id)
+                            setDevisPrix('')
+                            setDevisDelai('')
+                            setDevisMessage('')
+                            setDevisErreur(null)
+                          }}
+                          className="inline-flex h-11 min-w-[175px] shrink-0 cursor-pointer items-center justify-center rounded-[10px] bg-[#A5601A] px-5 text-[14px] font-semibold text-white hover:bg-[#8E5013]"
+                        >
+                          Envoyer un devis
+                        </button>
+                      )}
+                      {o.status === 'devis-en-attente' && devisOuvert === o.id && (
+                        <form
+                          className="w-full space-y-3 sm:max-w-[300px]"
+                          onSubmit={(e) => {
+                            e.preventDefault()
+                            const prix = Number(devisPrix.replace(/\D/g, ''))
+                            const delai = Number(devisDelai.replace(/\D/g, ''))
+                            if (!prix || prix < 1000) return setDevisErreur('Indiquez le prix en FCFA.')
+                            if (!delai) return setDevisErreur('Indiquez le délai en jours.')
+                            envoyerDevis(o.id, prix, delai, devisMessage)
+                            setDevisOuvert(null)
+                          }}
+                        >
+                          <label className="block text-[13px] font-semibold text-[#4B2F13]">
+                            Prix total (FCFA)
+                            <input
+                              inputMode="numeric"
+                              value={devisPrix}
+                              onChange={(e) => setDevisPrix(e.target.value)}
+                              placeholder="Ex. : 350 000"
+                              className="mt-1 h-10 w-full rounded-[9px] border border-[#E6DCCB] px-3 text-[14px] font-normal"
+                            />
+                          </label>
+                          <label className="block text-[13px] font-semibold text-[#4B2F13]">
+                            Délai de fabrication (jours)
+                            <input
+                              inputMode="numeric"
+                              value={devisDelai}
+                              onChange={(e) => setDevisDelai(e.target.value)}
+                              placeholder="Ex. : 21"
+                              className="mt-1 h-10 w-full rounded-[9px] border border-[#E6DCCB] px-3 text-[14px] font-normal"
+                            />
+                          </label>
+                          <label className="block text-[13px] font-semibold text-[#4B2F13]">
+                            Message au client (facultatif)
+                            <textarea
+                              rows={2}
+                              value={devisMessage}
+                              onChange={(e) => setDevisMessage(e.target.value)}
+                              placeholder="Ex. : Je peux le fabriquer en bois de vène."
+                              className="mt-1 w-full rounded-[9px] border border-[#E6DCCB] px-3 py-2 text-[14px] font-normal"
+                            />
+                          </label>
+                          {devisErreur && <p className="text-[13px] font-semibold text-[#B3261E]">{devisErreur}</p>}
+                          <div className="flex gap-2">
+                            <button type="button" onClick={() => setDevisOuvert(null)} className="h-10 flex-1 rounded-[9px] border border-[#E6DCCB] text-[13px] font-semibold text-[#4B2F13]">
+                              Annuler
+                            </button>
+                            <button type="submit" className="h-10 flex-1 rounded-[9px] bg-[#A5601A] text-[13px] font-semibold text-white hover:bg-[#8E5013]">
+                              Envoyer le devis
+                            </button>
+                          </div>
+                        </form>
+                      )}
                       {o.status === 'en-fabrication' && (
                         <button
                           type="button"

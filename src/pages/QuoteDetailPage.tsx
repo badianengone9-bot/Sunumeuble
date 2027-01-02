@@ -4,6 +4,7 @@ import { formatFcfa } from '../data/catalog'
 import { useOrders } from '../context/OrdersContext'
 import { useMyOrders } from '../context/useMyOrders'
 import { OrderStateNotice } from '../components/OrderStateNotice'
+import { useArtisans } from '../context/PublicationsContext'
 
 export function QuoteDetailPage() {
   const { orderId } = useParams()
@@ -11,6 +12,7 @@ export function QuoteDetailPage() {
   const { removeOrder } = useOrders()
   const orders = useMyOrders()
   const order = orders.find((o) => o.id === orderId)
+  const artisan = useArtisans().find((a) => a.id === order?.artisanId)
 
   if (!order) {
     return (
@@ -54,7 +56,8 @@ export function QuoteDetailPage() {
   }
 
   return (
-    <section className="mx-auto max-w-[1160px] px-5 pb-20 pt-9 sm:px-8">
+    <div className="bg-[#FAF6F0]">
+    <section className="mx-auto max-w-[1280px] px-5 pb-20 pt-9 sm:px-8 lg:px-20">
       <Link
         to="/mes-commandes"
         className="inline-flex items-center gap-1.5 text-[13.5px] font-semibold text-[#A5601A] hover:text-[#8E5013]"
@@ -73,9 +76,9 @@ export function QuoteDetailPage() {
         {order.artisanName} a étudié votre photo. Voici son prix et son délai.
       </p>
 
-      <div className="mt-8 grid grid-cols-1 items-start gap-7 lg:grid-cols-12">
+      <div className="mt-8 grid grid-cols-1 items-start gap-8 lg:grid-cols-[minmax(0,1fr)_360px]">
         {/* Quote card */}
-        <div className="rounded-[20px] border border-[#E6DCCB] bg-white p-6 sm:p-8 lg:col-span-8">
+        <div className="rounded-[20px] border border-[#EADFCF] bg-white p-6 sm:p-8">
           <div className="flex items-center gap-3.5 border-b border-[#EFE6D8] pb-5">
             {order.artisanAvatar && (
               <img
@@ -89,20 +92,20 @@ export function QuoteDetailPage() {
                 {order.artisanName}
               </h2>
               <p className="mt-0.5 text-[13px] text-[#7A6650]">
-                ★ {order.artisanRating ?? 4.8} · {order.artisanReviews ?? 12} avis
-                vérifiés · {order.artisanLocation ?? order.city}
+                {artisan && artisan.reviewCount > 0
+                  ? `★ ${artisan.rating.toLocaleString('fr-FR')} · ${artisan.reviewCount} avis vérifiés · `
+                  : ''}
+                {order.artisanLocation ?? order.city}
               </p>
             </div>
           </div>
 
-          <div className="mt-5">
-            <h3 className="font-sans text-[14px] font-bold text-[#4B2F13]">
-              Message du menuisier
-            </h3>
-            <p className="mt-2 text-[14.5px] leading-relaxed text-[#5E4A36]">
-              « {order.artisanMessage ?? 'Je peux réaliser ce meuble selon vos dimensions en bois massif traité, avec les finitions de votre choix.'} »
-            </p>
-          </div>
+          {order.artisanMessage && (
+            <div className="mt-5">
+              <h3 className="font-sans text-[15px] font-semibold text-[#4B2F13]">Message du menuisier</h3>
+              <p className="mt-2.5 text-[15px] leading-relaxed text-[#4B2F13]">« {order.artisanMessage} »</p>
+            </div>
+          )}
 
           <div className="mt-6 space-y-3 border-t border-[#EFE6D8] pt-5 text-[14.5px]">
             <div className="flex items-center justify-between">
@@ -136,13 +139,12 @@ export function QuoteDetailPage() {
           </div>
 
           <div className="mt-6 rounded-[12px] bg-[#EAF3EA] px-4 py-3 text-[13px] leading-relaxed text-[#2F6133]">
-            Si vous refusez, vous ne payez rien. Si vous acceptez, votre argent
-            reste bloqué sur SUNU MEUBLE jusqu’à la livraison.
+            Si vous refusez, vous ne payez rien.
           </div>
         </div>
 
         {/* Request photo card */}
-        <aside className="rounded-[20px] border border-[#E6DCCB] bg-white p-6 lg:col-span-4">
+        <aside className="rounded-[20px] border border-[#EADFCF] bg-white p-6 sm:p-8">
           <h2 className="font-sans text-[17px] font-bold text-[#4B2F13]">
             Votre demande
           </h2>
@@ -163,18 +165,19 @@ export function QuoteDetailPage() {
         <button
           type="button"
           onClick={handleRefuse}
-          className="inline-flex h-12 cursor-pointer items-center justify-center rounded-[10px] border border-[#4B2F13] bg-white px-9 text-[14.5px] font-semibold text-[#4B2F13] hover:bg-[#F3E9DC]"
+          className="inline-flex h-12 cursor-pointer items-center justify-center rounded-[12px] border-[1.5px] border-[#4B2F13] bg-white px-8 text-[14.5px] font-semibold text-[#4B2F13] hover:bg-[#F3E9DC]"
         >
           Refuser le devis
         </button>
 
         <Link
           to={`/commander/devis/${order.id}`}
-          className="inline-flex h-12 items-center justify-center rounded-[10px] bg-[#A5601A] px-10 text-[14.5px] font-semibold text-white hover:bg-[#8E5013]"
+          className="inline-flex h-12 items-center justify-center rounded-[12px] bg-[#A5601A] px-10 text-[15px] font-semibold text-white hover:bg-[#8E5013] sm:min-w-[322px]"
         >
           Accepter et payer l’acompte
         </Link>
       </div>
     </section>
+    </div>
   )
 }

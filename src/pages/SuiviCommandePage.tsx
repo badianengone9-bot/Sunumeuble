@@ -16,7 +16,7 @@ const ETAPES = {
 /** Étape en cours (0 à 3) ; 4 = tout est fait. */
 function etapeActive(o: OrderItem): number {
   if (o.status === 'livree') return 4
-  if (o.type === 'sur-commande') {
+  if (o.type !== 'disponible') {
     if (o.status === 'en-fabrication') return 1
     if (o.status === 'prete-payer-reste') return 2
     return 3 // reste payé : en route vers la livraison
@@ -29,7 +29,7 @@ function nomDuMeuble(o: OrderItem) {
 }
 
 function Etapes({ o }: { o: OrderItem }) {
-  const noms = ETAPES[o.type === 'sur-commande' ? 'sur-commande' : 'disponible']
+  const noms = ETAPES[o.type === 'disponible' ? 'disponible' : 'sur-commande']
   const active = etapeActive(o)
   return (
     <ol className="mt-5 flex items-start" aria-label="Étapes de la commande">
@@ -122,7 +122,7 @@ export function SuiviCommandePage() {
 
         <ul className="mt-5 space-y-5">
           {meubles.map((o) => {
-            const dispo = o.type !== 'sur-commande'
+            const dispo = o.type === 'disponible'
             const resteMeuble = Math.max(0, (o.totalPriceFcfa ?? 0) - o.paidAmountFcfa)
             const codeVisible = dispo || resteMeuble === 0
             return (
