@@ -4,7 +4,7 @@ import { ArrowLeft, Check } from 'lucide-react'
 import { formatFcfa } from '../data/catalog'
 import { useOrders } from '../context/OrdersContext'
 import { useMyOrders } from '../context/useMyOrders'
-import { CheckoutHeader } from '../components/CheckoutHeader'
+import { FenetreValidation } from '../components/FenetreValidationPaiement'
 import { PaymentMethodSelector } from '../components/PaymentMethodSelector'
 import { Header } from '../components/Header'
 import { OrderStateNotice } from '../components/OrderStateNotice'
@@ -18,7 +18,8 @@ export function PayBalancePage() {
 
   const [view, setView] = useState<'pay' | 'edit-address' | 'done'>('pay')
   const [paymentMethod, setPaymentMethod] = useState<'Wave' | 'Orange Money'>('Wave')
-  const [paymentPhone, setPaymentPhone] = useState('77 000 00 02')
+  const [paymentPhone, setPaymentPhone] = useState('')
+  const [validation, setValidation] = useState(false)
 
   const [fullName, setFullName] = useState(order?.deliveryAddress.fullName ?? '')
   const [phone, setPhone] = useState(order?.deliveryAddress.phone ?? '')
@@ -65,6 +66,11 @@ export function PayBalancePage() {
 
   const total = order.totalPriceFcfa ?? 240000
   const remaining = Math.max(0, total - order.paidAmountFcfa)
+  // « Votre armoire est prête », « Votre lit est prêt » (maquette C09).
+  const meuble = order.title.replace(' · sur commande', '').replace(/ × \d+$/, '')
+  const feminin = /^(armoire|table|chambre|cuisine|porte|étagère|commode|coiffeuse|bibliothèque)/i.test(meuble)
+  const nom = meuble.toLowerCase()
+  const suivi = order.commandeId ? `/mes-commandes/commande/${order.commandeId}` : `/mes-commandes/${order.id}`
 
   function handleSaveAddress(e: React.FormEvent) {
     e.preventDefault()
@@ -75,7 +81,12 @@ export function PayBalancePage() {
 
   function handlePayBalance(e: React.FormEvent) {
     e.preventDefault()
+    setValidation(true)
+  }
+
+  function payerLeReste() {
     if (!order) return
+    setValidation(false)
     payOrderBalance(order.id, paymentMethod)
     setView('done')
     window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior })
@@ -86,7 +97,8 @@ export function PayBalancePage() {
     return (
       <>
         <Header />
-        <section className="mx-auto max-w-[700px] px-5 pb-24 pt-12 sm:px-8">
+        <div className="bg-[#FAF6F0]">
+        <section className="mx-auto max-w-[720px] px-5 pb-24 pt-10 sm:px-0">
           <div className="flex h-12 w-12 items-center justify-center rounded-full bg-[#EAF3EA] text-[#3F7D43]">
             <Check className="h-6 w-6" strokeWidth={2.5} />
           </div>
@@ -97,9 +109,9 @@ export function PayBalancePage() {
           <h1 className="mt-1.5 font-display text-[36px] font-bold leading-tight text-[#4B2F13] sm:text-[42px]">
             Paiement reçu, voici votre code
           </h1>
-          <p className="mt-2.5 text-[15px] text-[#6B543E]">
-            Votre meuble est entièrement payé. {order.artisanName} vous appelle
-            pour fixer le jour de livraison.
+          <p className="mt-2.5 text-[16px] text-[#6B543E]">
+            Votre {nom} est entièrement payé{feminin ? 'e' : ''}. {order.artisanName} vous appelle pour fixer le jour de
+            livraison.
           </p>
 
           <div className="mt-7 rounded-[18px] border border-[#E7C9A2] bg-[#FCF6EC] px-6 py-8 text-center">
@@ -117,9 +129,7 @@ export function PayBalancePage() {
               ))}
             </div>
             <p className="mx-auto mt-4 max-w-[460px] text-[13px] leading-relaxed text-[#6B543E]">
-              Donnez ce code au menuisier quand vous recevez votre meuble. Il le
-              saisit pour confirmer la livraison : c’est à ce moment-là qu’il est
-              payé.
+              Donnez ce code au menuisier quand il vous livre.
             </p>
           </div>
 
@@ -134,10 +144,10 @@ export function PayBalancePage() {
               )}
               <div>
                 <h3 className="font-sans text-[16px] font-bold text-[#4B2F13]">
-                  {order.title} · {formatFcfa(total)} payés
+                  {meuble} · {formatFcfa(total)} payés
                 </h3>
                 <p className="mt-0.5 text-[13px] text-[#7A6650]">
-                  Commande n° {order.id} · {order.artisanName}
+                  Commande n° {order.commandeId ?? order.id} · {order.artisanName}
                 </p>
               </div>
             </div>
@@ -165,22 +175,23 @@ export function PayBalancePage() {
               Retour au catalogue
             </Link>
             <Link
-              to={`/mes-commandes/${order.id}`}
+              to={suivi}
               className="inline-flex h-12 items-center justify-center rounded-[10px] bg-[#A5601A] px-9 text-[14.5px] font-semibold text-white hover:bg-[#8E5013]"
             >
               Suivre ma commande
             </Link>
           </div>
         </section>
+        </div>
       </>
     )
   }
 
   return (
     <>
-      <CheckoutHeader currentStep={view === 'edit-address' ? 1 : 2} />
-
-      <section className="mx-auto max-w-[1160px] px-5 pb-20 pt-9 sm:px-8">
+      <Header />
+      <div className="bg-[#FAF6F0]">
+      <section className="mx-auto max-w-[1280px] px-5 pb-20 pt-9 sm:px-8 lg:px-20">
         {view === 'edit-address' ? (
           <button
             type="button"
@@ -192,7 +203,7 @@ export function PayBalancePage() {
           </button>
         ) : (
           <Link
-            to={`/mes-commandes/${order.id}`}
+            to={suivi}
             className="inline-flex items-center gap-1.5 text-[13.5px] font-semibold text-[#A5601A] hover:text-[#8E5013]"
           >
             <ArrowLeft className="h-4 w-4" />
@@ -201,7 +212,7 @@ export function PayBalancePage() {
         )}
 
         <p className="mt-5 text-[12px] font-bold uppercase tracking-[0.08em] text-[#A5601A]">
-          {view === 'edit-address' ? 'Livraison' : 'Votre meuble est prêt'}
+          {view === 'edit-address' ? 'Livraison' : `Votre ${nom} est prêt${feminin ? 'e' : ''}`}
         </p>
         <h1 className="mt-1.5 font-display text-[38px] font-bold leading-tight text-[#4B2F13] sm:text-[44px]">
           {view === 'edit-address'
@@ -211,13 +222,13 @@ export function PayBalancePage() {
         <p className="mt-2 text-[15px] text-[#6B543E]">
           {view === 'edit-address'
             ? 'Changez l’adresse si besoin. Le menuisier vous livrera à cette nouvelle adresse.'
-            : `${order.artisanName} a terminé votre meuble. Payez le reste pour qu’il vous le livre.`}
+            : `${order.artisanName} a terminé votre ${nom}. Payez le reste pour qu’il vous ${feminin ? 'la' : 'le'} livre.`}
         </p>
 
         <form onSubmit={view === 'edit-address' ? handleSaveAddress : handlePayBalance}>
-          <div className="mt-8 grid grid-cols-1 items-start gap-7 lg:grid-cols-12">
+          <div className="mt-8 grid grid-cols-1 items-start gap-8 lg:grid-cols-[minmax(0,1fr)_380px]">
             {/* Left panel */}
-            <div className="rounded-[20px] border border-[#E6DCCB] bg-white p-6 sm:p-8 lg:col-span-8">
+            <div className="rounded-[20px] border border-[#EADFCF] bg-white p-6 sm:p-8">
               {view === 'edit-address' ? (
                 <div className="space-y-5">
                   <h2 className="font-sans text-[19px] font-bold text-[#4B2F13]">
@@ -233,7 +244,7 @@ export function PayBalancePage() {
                       required
                       value={fullName}
                       onChange={(e) => setFullName(e.target.value)}
-                      className="h-11 w-full rounded-[10px] border border-[#E6DCCB] px-3.5 text-[14px] text-[#4B2F13] focus:border-[#A5601A] focus:outline-none"
+                      className="h-12 w-full rounded-[10px] border border-[#E0D2BE] bg-white px-4 text-[15px] text-[#4B2F13] placeholder:text-[#A8977F] focus:border-[#A5601A] focus:outline-none"
                     />
                   </div>
                   <div>
@@ -246,7 +257,7 @@ export function PayBalancePage() {
                       required
                       value={phone}
                       onChange={(e) => setPhone(e.target.value)}
-                      className="h-11 w-full rounded-[10px] border border-[#E6DCCB] px-3.5 text-[14px] text-[#4B2F13] focus:border-[#A5601A] focus:outline-none"
+                      className="h-12 w-full rounded-[10px] border border-[#E0D2BE] bg-white px-4 text-[15px] text-[#4B2F13] placeholder:text-[#A8977F] focus:border-[#A5601A] focus:outline-none"
                     />
                   </div>
                   <div>
@@ -259,7 +270,7 @@ export function PayBalancePage() {
                       required
                       value={neighborhood}
                       onChange={(e) => setNeighborhood(e.target.value)}
-                      className="h-11 w-full rounded-[10px] border border-[#E6DCCB] px-3.5 text-[14px] text-[#4B2F13] focus:border-[#A5601A] focus:outline-none"
+                      className="h-12 w-full rounded-[10px] border border-[#E0D2BE] bg-white px-4 text-[15px] text-[#4B2F13] placeholder:text-[#A8977F] focus:border-[#A5601A] focus:outline-none"
                     />
                   </div>
                   <div>
@@ -272,7 +283,7 @@ export function PayBalancePage() {
                       required
                       value={landmark}
                       onChange={(e) => setLandmark(e.target.value)}
-                      className="h-11 w-full rounded-[10px] border border-[#E6DCCB] px-3.5 text-[14px] text-[#4B2F13] focus:border-[#A5601A] focus:outline-none"
+                      className="h-12 w-full rounded-[10px] border border-[#E0D2BE] bg-white px-4 text-[15px] text-[#4B2F13] placeholder:text-[#A8977F] focus:border-[#A5601A] focus:outline-none"
                     />
                   </div>
                   <div className="rounded-[12px] bg-[#F3E9DC] px-4 py-3 text-[13px] text-[#5B452F]">
@@ -297,26 +308,27 @@ export function PayBalancePage() {
                       id="bal-phone"
                       type="tel"
                       required
+                      autoComplete="tel-national"
+                      placeholder="Ex. : 77 000 00 00"
                       value={paymentPhone}
                       onChange={(e) => setPaymentPhone(e.target.value)}
-                      className="h-11 w-full rounded-[10px] border border-[#E6DCCB] px-3.5 text-[14px] text-[#4B2F13] focus:border-[#A5601A] focus:outline-none"
+                      className="h-12 w-full rounded-[10px] border border-[#E0D2BE] bg-white px-4 text-[15px] text-[#4B2F13] placeholder:text-[#A8977F] focus:border-[#A5601A] focus:outline-none"
                     />
                   </div>
                   <div className="rounded-[12px] bg-[#F3E9DC] px-4 py-3 text-[13px] leading-relaxed text-[#5B452F]">
-                    Votre meuble est terminé. Après ce paiement, le menuisier vous
-                    appelle pour fixer le jour de livraison.
+                    Votre {nom} est terminé{feminin ? 'e' : ''}. Après ce paiement, le menuisier vous appelle pour fixer le
+                    jour de livraison.
                   </div>
                   <div className="rounded-[12px] bg-[#EAF3EA] px-4 py-3 text-[13px] leading-relaxed text-[#2F6133]">
-                    Votre argent est bloqué sur SUNU MEUBLE et versé au menuisier
-                    seulement quand vous confirmez la livraison avec votre code.
-                    En cas de problème, vous êtes remboursé.
+                    Le menuisier est payé seulement quand vous recevez votre meuble. En cas de problème, vous êtes
+                    remboursé.
                   </div>
                 </div>
               )}
             </div>
 
             {/* Right summary */}
-            <aside className="rounded-[20px] border border-[#E6DCCB] bg-white p-6 lg:col-span-4">
+            <aside className="rounded-[20px] border border-[#EADFCF] bg-white p-6 sm:p-8">
               <h2 className="font-sans text-[17px] font-bold text-[#4B2F13]">
                 Votre commande
               </h2>
@@ -410,7 +422,7 @@ export function PayBalancePage() {
             <button
               type="button"
               onClick={() =>
-                view === 'edit-address' ? setView('pay') : navigate(`/mes-commandes/${order.id}`)
+                view === 'edit-address' ? setView('pay') : navigate(suivi)
               }
               className="inline-flex h-12 cursor-pointer items-center justify-center rounded-[10px] border border-[#4B2F13] bg-white px-10 text-[14.5px] font-semibold text-[#4B2F13] hover:bg-[#F3E9DC]"
             >
@@ -427,6 +439,10 @@ export function PayBalancePage() {
           </div>
         </form>
       </section>
+      </div>
+      {validation && (
+        <FenetreValidation methode={paymentMethod} montant={remaining} annuler={() => setValidation(false)} valider={payerLeReste} />
+      )}
     </>
   )
 }

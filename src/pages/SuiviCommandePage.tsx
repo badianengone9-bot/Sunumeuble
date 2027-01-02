@@ -18,7 +18,8 @@ function etapeActive(o: OrderItem): number {
   if (o.status === 'livree') return 4
   if (o.type === 'sur-commande') {
     if (o.status === 'en-fabrication') return 1
-    return 2 // prête, reste payé ou en livraison
+    if (o.status === 'prete-payer-reste') return 2
+    return 3 // reste payé : en route vers la livraison
   }
   return 2 // disponible : en livraison
 }
