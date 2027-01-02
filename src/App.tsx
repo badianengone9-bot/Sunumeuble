@@ -129,7 +129,7 @@ function AppLayout() {
           <Route
             path="/demande-sur-mesure"
             element={
-              <RequireClient purchase>
+              <RequireClient>
                 <CustomRequestPage />
               </RequireClient>
             }
